@@ -1,0 +1,46 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "app.syncdeck"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "app.syncdeck"
+        minSdk = 22
+        targetSdk = 34
+        versionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
+        versionName = System.getenv("APP_VERSION") ?: "0.1.0"
+    }
+
+    // One fixed signing key for every release, so updates install over older versions.
+    val ks = file("syncdeck.jks")
+    if (ks.exists()) {
+        signingConfigs {
+            create("release") {
+                storeFile = ks
+                storePassword = "syncdeck123"
+                keyAlias = "syncdeck"
+                keyPassword = "syncdeck123"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            if (ks.exists()) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    implementation("org.nanohttpd:nanohttpd:2.3.1") // tiny local web server (no cloud)
+}

@@ -1,0 +1,242 @@
+package core
+
+import (
+	"bytes"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"sync"
+	"time"
+)
+
+const (
+	pairTTL         = 120 * time.Second
+	pairMaxAttempts = 5
+)
+
+type pending struct {
+	Code     string
+	PeerID   string
+	PeerName string
+	PeerType string
+	Expires  time.Time
+	Attempts int
+}
+
+// App ties together config, discovery, pairing and the local HTTP server.
+type App struct {
+	Cfg      *Config
+	Self     Self
+	Disc     *Discovery
+	UDPPort  int
+	HTTPPort int
+
+	pairMu  sync.Mutex
+	pend    *pending
+	uiToken string
+	srv     *http.Server
+	client  *http.Client
+}
+
+func New(cfg *Config, udpPort, httpPort int) *App {
+	self := Self{ID: cfg.DeviceID, Name: cfg.DeviceName, Type: "pc"}
+	return &App{
+		Cfg: cfg, Self: self, UDPPort: udpPort, HTTPPort: httpPort,
+		Disc:    NewDiscovery(self, udpPort, httpPort),
+		uiToken: randHex(16),
+		client:  &http.Client{Timeout: 5 * time.Second},
+	}
+}
+
+func (a *App) DashboardURL() string { return fmt.Sprintf("http://127.0.0.1:%d/", a.HTTPPort) }
+
+func (a *App) Start() error {
+	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", a.HTTPPort))
+	if err != nil {
+		return err
+	}
+	a.srv = &http.Server{Handler: a.Handler()}
+	go a.srv.Serve(ln)
+	if err := a.Disc.Start(); err != nil {
+		ln.Close()
+		return err
+	}
+	return nil
+}
+
+func (a *App) Stop() {
+	a.Disc.Stop()
+	if a.srv != nil {
+		a.srv.Close()
+	}
+}
+
+// ---------- server side ----------
+
+func (a *App) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/info", a.apiInfo)
+	mux.HandleFunc("/api/pair/request", a.apiPairRequest)
+	mux.HandleFunc("/api/pair/confirm", a.apiPairConfirm)
+	mux.HandleFunc("/api/ping", a.apiPing)
+	mux.HandleFunc("/ui/state", a.local(a.uiState))
+	mux.HandleFunc("/ui/pair/start", a.local(a.uiPairStart))
+	mux.HandleFunc("/ui/pair/confirm", a.local(a.uiPairConfirm))
+	mux.HandleFunc("/ui/speed", a.local(a.uiSpeed))
+	mux.HandleFunc("/ui/autostart", a.local(a.uiAutostart))
+	mux.HandleFunc("/", a.index)
+	return mux
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func readJSON(r *http.Request, v any) error {
+	return json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(v)
+}
+
+func (a *App) apiInfo(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]any{"id": a.Self.ID, "name": a.Self.Name, "type": a.Self.Type, "v": protoVer})
+}
+
+type pairReq struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+	Code string `json:"code"`
+}
+
+func newCode() string {
+	// 6 random digits from crypto/rand
+	b := make([]byte, 4)
+	for {
+		if _, err := randRead(b); err != nil {
+			panic(err)
+		}
+		n := uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
+		if n < 4294000000 { // avoid modulo bias
+			return fmt.Sprintf("%06d", n%1000000)
+		}
+	}
+}
+
+// Another device asks to pair: we create a code and show it on OUR screen.
+func (a *App) apiPairRequest(w http.ResponseWriter, r *http.Request) {
+	var q pairReq
+	if r.Method != http.MethodPost || readJSON(r, &q) != nil || q.ID == "" {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": "bad request"})
+		return
+	}
+	a.pairMu.Lock()
+	a.pend = &pending{Code: newCode(), PeerID: q.ID, PeerName: q.Name, PeerType: q.Type, Expires: time.Now().Add(pairTTL)}
+	a.pairMu.Unlock()
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// The other device sends back the code typed by the user.
+func (a *App) apiPairConfirm(w http.ResponseWriter, r *http.Request) {
+	var q pairReq
+	if r.Method != http.MethodPost || readJSON(r, &q) != nil || q.ID == "" {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": "bad request"})
+		return
+	}
+	a.pairMu.Lock()
+	defer a.pairMu.Unlock()
+	p := a.pend
+	if p == nil || p.PeerID != q.ID || time.Now().After(p.Expires) {
+		a.pend = nil
+		writeJSON(w, 403, map[string]any{"ok": false, "error": "no active pairing"})
+		return
+	}
+	p.Attempts++
+	if p.Attempts > pairMaxAttempts {
+		a.pend = nil
+		writeJSON(w, 403, map[string]any{"ok": false, "error": "too many attempts"})
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(p.Code), []byte(q.Code)) != 1 {
+		writeJSON(w, 403, map[string]any{"ok": false, "error": "wrong code"})
+		return
+	}
+	token := randHex(32)
+	if err := a.Cfg.AddPeer(Peer{ID: p.PeerID, Name: p.PeerName, Type: p.PeerType, Token: token}); err != nil {
+		writeJSON(w, 500, map[string]any{"ok": false, "error": "cannot save"})
+		return
+	}
+	a.pend = nil
+	writeJSON(w, 200, map[string]any{"ok": true, "token": token, "id": a.Self.ID, "name": a.Self.Name, "type": a.Self.Type})
+}
+
+// Trusted devices can reconnect automatically with their saved token.
+func (a *App) apiPing(w http.ResponseWriter, r *http.Request) {
+	if !a.Cfg.CheckToken(r.Header.Get("X-Peer-Id"), r.Header.Get("X-Token")) {
+		writeJSON(w, 401, map[string]any{"ok": false})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// PendingCode returns the code currently shown on screen (if any).
+func (a *App) PendingCode() (code, from string, ok bool) {
+	a.pairMu.Lock()
+	defer a.pairMu.Unlock()
+	if a.pend == nil || time.Now().After(a.pend.Expires) {
+		return "", "", false
+	}
+	return a.pend.Code, a.pend.PeerName, true
+}
+
+// ---------- client side ----------
+
+func (a *App) post(dev Device, path string, body any) (map[string]any, int, error) {
+	data, _ := json.Marshal(body)
+	url := "http://" + net.JoinHostPort(dev.IP, strconv.Itoa(dev.Port)) + path
+	resp, err := a.client.Post(url, "application/json", bytes.NewReader(data))
+	if err != nil {
+		return nil, 0, err
+	}
+	defer resp.Body.Close()
+	var out map[string]any
+	_ = json.NewDecoder(io.LimitReader(resp.Body, 8192)).Decode(&out)
+	return out, resp.StatusCode, nil
+}
+
+// RequestPair asks the other device to show a 6-digit code.
+func (a *App) RequestPair(dev Device) error {
+	_, code, err := a.post(dev, "/api/pair/request", pairReq{ID: a.Self.ID, Name: a.Self.Name, Type: a.Self.Type})
+	if err != nil {
+		return err
+	}
+	if code != 200 {
+		return errors.New("device refused")
+	}
+	return nil
+}
+
+// ConfirmPair sends the typed code; on success both sides save the same token.
+func (a *App) ConfirmPair(dev Device, code string) error {
+	out, status, err := a.post(dev, "/api/pair/confirm", pairReq{ID: a.Self.ID, Name: a.Self.Name, Type: a.Self.Type, Code: code})
+	if err != nil {
+		return err
+	}
+	if status != 200 {
+		msg, _ := out["error"].(string)
+		if msg == "" {
+			msg = "pairing failed"
+		}
+		return errors.New(msg)
+	}
+	token, _ := out["token"].(string)
+	if token == "" {
+		return errors.New("no token received")
+	}
+	return a.Cfg.AddPeer(Peer{ID: dev.ID, Name: dev.Name, Type: dev.Type, Token: token})
+}

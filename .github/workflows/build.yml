@@ -1,0 +1,76 @@
+name: Build SyncDecK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Set version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF_NAME#v}"; else V="0.0.${GITHUB_RUN_NUMBER}-dev"; fi
+          echo "APP_VERSION=$V" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+      - name: Restore signing key
+        run: base64 -d android-app/signing/syncdeck.jks.b64 > android-app/app/syncdeck.jks
+      - name: Build APK (phone + TV)
+        working-directory: android-app
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Collect APK
+        run: cp android-app/app/build/outputs/apk/release/app-release.apk SyncDecK-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SyncDecK-android
+          path: SyncDecK-android.apk
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: pc-windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+      - run: go mod tidy
+      - run: go test ./...
+      - name: Build SyncDecK.exe
+        run: go build -ldflags "-H=windowsgui -s -w" -o SyncDecK.exe .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SyncDecK-windows
+          path: pc-windows/SyncDecK.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/SyncDecK-android.apk
+            dist/SyncDecK.exe
+          generate_release_notes: true

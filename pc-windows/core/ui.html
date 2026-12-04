@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SyncDecK</title>
+<style>
+:root{--bg:#0B0D11;--card:#12151B;--line:#1E232C;--tx:#E6E9EF;--mu:#8A93A3;--b:#3B82F6;--c:#22D3EE;--l:#A3E635;--g:#22C55E}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 "Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:18px 24px;border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0;letter-spacing:.3px}header small{color:var(--mu);margin-left:auto}
+main{display:grid;grid-template-columns:2fr 1fr;gap:16px;padding:20px 24px;max-width:1100px;margin:auto}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--mu);margin:0 0 12px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--g)}.dot.off{background:#444b57}
+.row .n{flex:1}.row .n span{display:block;color:var(--mu);font-size:12px}
+button{background:linear-gradient(90deg,var(--b),var(--c));color:#041018;border:0;border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer}
+button.alt{background:linear-gradient(90deg,var(--l),var(--g))}button.ghost{background:#1b2029;color:var(--tx)}
+.tag{font-size:12px;color:var(--g)}
+.empty{color:var(--mu);padding:8px 0}
+.banner{grid-column:1/-1;background:#0f1a24;border:1px solid #1f4a63;border-radius:16px;padding:16px 20px;display:none;text-align:center}
+.banner b{display:block;font-size:34px;letter-spacing:8px;margin-top:6px;background:linear-gradient(90deg,var(--b),var(--c));-webkit-background-clip:text;color:transparent}
+select,input{background:#0d1015;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:15px}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center}
+.modal>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;width:320px;text-align:center}
+.modal input{width:100%;text-align:center;font-size:26px;letter-spacing:8px;margin:12px 0}
+.err{color:#f87171;min-height:20px;font-size:13px}
+</style></head><body>
+<header>
+<svg width="34" height="34" viewBox="0 0 100 100"><defs><linearGradient id="a"><stop offset="0" stop-color="#3B82F6"/><stop offset="1" stop-color="#22D3EE"/></linearGradient><linearGradient id="b"><stop offset="0" stop-color="#A3E635"/><stop offset="1" stop-color="#22C55E"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="#0B0D11"/><rect x="14" y="14" width="72" height="72" rx="18" fill="#12141A" stroke="#2A2F3A" stroke-width="3"/><g fill="none" stroke-width="7" stroke-linecap="round"><path d="M65 29.5A16 16 0 1 0 50 51" stroke="url(#a)"/><path d="M50 49A16 16 0 1 1 35 70.5" stroke="url(#b)"/></g><polygon points="69.7,27.8 67.4,36.1 60.3,31.2" fill="#22D3EE"/><polygon points="30.3,72.2 32.6,63.9 39.7,68.8" fill="#22C55E"/></svg>
+<h1>SyncDecK</h1><small id="me"></small></header>
+<main>
+<div class="banner" id="banner">Another device wants to pair. Type this code on it:<b id="code"></b></div>
+<section class="card"><h2>Devices on this Wi-Fi</h2><div id="devs"></div></section>
+<div style="display:grid;gap:16px;align-content:start">
+<section class="card"><h2>Transfers</h2><div class="empty">No transfers yet.</div>
+<div style="margin-top:8px">Speed limit <select id="cap"><option value="auto">Safe / Auto</option><option value="10">10 MB/s</option><option value="25">25 MB/s</option><option value="unlimited">Unlimited</option></select></div></section>
+<section class="card"><h2>Controller &amp; apps</h2><div class="empty">Virtual controller: not set up yet (coming in a later update).</div></section>
+<section class="card" id="autoCard" style="display:none"><h2>Windows</h2><label><input type="checkbox" id="auto"> Start with Windows</label></section>
+</div></main>
+<div class="modal" id="modal"><div><div id="mt"></div><input id="pin" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="000000"><div class="err" id="err"></div>
+<button id="ok">Pair</button> <button class="ghost" id="cancel">Cancel</button></div></div>
+<script>
+const T="__UI_TOKEN__";let cur=null,busy=false;
+const H={"X-UI-Token":T,"Content-Type":"application/json"};
+const $=id=>document.getElementById(id);
+const icon={pc:"🖥️",phone:"📱",tv:"📺"};
+async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:H,body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
+function row(d,online){const e=document.createElement("div");e.className="row";
+e.innerHTML='<span class="dot'+(online?'':' off')+'"></span><div class="n"></div>';
+const n=e.querySelector(".n");n.textContent=(icon[d.type]||"")+" "+d.name;const s=document.createElement("span");s.textContent=online?(d.ip||""):"offline";n.appendChild(s);
+if(d.paired){const t=document.createElement("span");t.className="tag";t.textContent=online?"Connected":"Paired";e.appendChild(t)}
+else if(online){const b=document.createElement("button");b.textContent="Pair";b.onclick=()=>startPair(d);e.appendChild(b)}
+return e}
+async function startPair(d){const r=await api("/ui/pair/start",{id:d.id});if(!r.ok){alert(r.j.error||"Could not reach the device");return}
+cur=d;$("mt").textContent="Type the 6-digit code shown on "+d.name;$("pin").value="";$("err").textContent="";$("modal").style.display="flex";$("pin").focus()}
+$("cancel").onclick=()=>{$("modal").style.display="none";cur=null};
+$("ok").onclick=async()=>{if(!cur)return;const r=await api("/ui/pair/confirm",{id:cur.id,code:$("pin").value.trim()});
+if(r.ok){$("modal").style.display="none";cur=null}else $("err").textContent=r.j.error||"Failed"};
+$("cap").onchange=()=>api("/ui/speed",{cap:$("cap").value});
+$("auto").onchange=()=>api("/ui/autostart",{on:$("auto").checked});
+async function tick(){if(busy)return;busy=true;try{const r=await api("/ui/state");if(!r.ok)return;const s=r.j;
+$("me").textContent=s.self.name;const box=$("devs");box.innerHTML="";
+(s.online||[]).forEach(d=>box.appendChild(row(d,true)));(s.offline||[]).forEach(d=>box.appendChild(row(d,false)));
+if(!box.children.length)box.innerHTML='<div class="empty">Looking for devices… open SyncDecK on another device on this Wi-Fi.</div>';
+if(document.activeElement!==$("cap"))$("cap").value=s.speedCap;
+$("autoCard").style.display=s.autostart.supported?"block":"none";$("auto").checked=s.autostart.enabled;
+$("banner").style.display=s.pending?"block":"none";if(s.pending)$("code").textContent=s.pending.code.replace(/(\d{3})(\d{3})/,"$1 $2")}finally{busy=false}}
+setInterval(tick,1000);tick();
+</script></body></html>
