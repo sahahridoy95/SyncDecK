@@ -229,8 +229,9 @@ class Engine private constructor(private val appCtx: Context) {
                 val c = open(dev, "GET", "/api/file", mapOf("share" to share, "path" to rel))
                 if (c.responseCode != 200) throw Exception("device refused")
                 t.total = c.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
-                target = Storage.open(appCtx, name)
-                ThrottledInputStream(c.inputStream, limiter, { t.done += it }).use { it.copyTo(target.out, 65536) }
+                val tg = Storage.open(appCtx, name)
+                target = tg
+                ThrottledInputStream(c.inputStream, limiter, { t.done += it }).use { it.copyTo(tg.out, 65536) }
                 ok = t.total < 0 || t.done == t.total
                 if (!ok) t.err = "incomplete"
                 c.disconnect()
@@ -238,7 +239,7 @@ class Engine private constructor(private val appCtx: Context) {
                 t.err = e.message ?: "failed"
             } finally {
                 try { target?.out?.close() } catch (_: Exception) {}
-                target?.finish(ok)
+                target?.let { it.finish(ok) }
             }
             finish(t, if (ok) null else t.err.ifEmpty { "failed" })
         }.start()
