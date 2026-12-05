@@ -1,10 +1,14 @@
 package core
 
 import (
+	"io"
 	"net"
+	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -81,5 +85,52 @@ func TestDiscoveryLoopback(t *testing.T) {
 func TestIcon(t *testing.T) {
 	if len(IconICO()) < 100 {
 		t.Fatal("icon empty")
+	}
+}
+
+func TestFilesRangeAndSafety(t *testing.T) {
+	a, srv, devA := mk(t, "A")
+	b, _, _ := mk(t, "B")
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "v.bin"), []byte("0123456789"), 0o644)
+	a.Cfg.AddShare(dir)
+	// pair b -> a
+	if err := b.RequestPair(devA); err != nil {
+		t.Fatal(err)
+	}
+	code, _, _ := a.PendingCode()
+	if err := b.ConfirmPair(devA, code); err != nil {
+		t.Fatal(err)
+	}
+	get := func(path string, hdr map[string]string) *http.Response {
+		req, _ := b.authReq("GET", srv.URL+path, nil, devA)
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	r := get("/api/file?share=0&path=v.bin", map[string]string{"Range": "bytes=2-5"})
+	body, _ := io.ReadAll(r.Body)
+	if r.StatusCode != 206 || string(body) != "2345" {
+		t.Fatalf("range failed: %d %q", r.StatusCode, body)
+	}
+	if r := get("/api/file?share=0&path=../../etc/passwd", nil); r.StatusCode != 404 {
+		t.Fatalf("path escape not blocked: %d", r.StatusCode)
+	}
+	resp, _ := http.Get(srv.URL + "/api/list?share=0")
+	if resp.StatusCode != 401 {
+		t.Fatalf("unauthenticated access allowed: %d", resp.StatusCode)
+	}
+	// upload from b to a
+	up, _ := http.NewRequest("PUT", srv.URL+"/api/upload?name=t.txt", strings.NewReader("hello"))
+	up.Header.Set("X-Peer-Id", b.Self.ID)
+	up.Header.Set("X-Token", b.Cfg.PeerToken(a.Self.ID))
+	ur, err := http.DefaultClient.Do(up)
+	if err != nil || ur.StatusCode != 200 {
+		t.Fatalf("upload failed %v %v", err, ur)
 	}
 }

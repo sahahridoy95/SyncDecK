@@ -23,7 +23,9 @@ select,input{background:#0d1015;color:var(--tx);border:1px solid var(--line);bor
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center}
 .modal>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;width:320px;text-align:center}
 .modal input{width:100%;text-align:center;font-size:26px;letter-spacing:8px;margin:12px 0}
-.err{color:#f87171;min-height:20px;font-size:13px}
+.bar{height:5px;background:#0d1015;border-radius:3px;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--b),var(--c))}.bar.done i{background:linear-gradient(90deg,var(--l),var(--g))}
+.list{max-height:340px;overflow:auto;text-align:left;margin:10px 0}.item{display:flex;gap:10px;align-items:center;padding:8px 6px;border-top:1px solid var(--line);cursor:pointer}.item:hover{background:#171b23}.item .sz{margin-left:auto;color:var(--mu);font-size:12px}
+.modal.wide>div{width:560px;max-width:94vw}.small{padding:5px 10px;font-size:13px}.err{color:#f87171;min-height:20px;font-size:13px}
 </style></head><body>
 <header>
 <svg width="34" height="34" viewBox="0 0 100 100"><defs><linearGradient id="a"><stop offset="0" stop-color="#3B82F6"/><stop offset="1" stop-color="#22D3EE"/></linearGradient><linearGradient id="b"><stop offset="0" stop-color="#A3E635"/><stop offset="1" stop-color="#22C55E"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="#0B0D11"/><rect x="14" y="14" width="72" height="72" rx="18" fill="#12141A" stroke="#2A2F3A" stroke-width="3"/><g fill="none" stroke-width="7" stroke-linecap="round"><path d="M65 29.5A16 16 0 1 0 50 51" stroke="url(#a)"/><path d="M50 49A16 16 0 1 1 35 70.5" stroke="url(#b)"/></g><polygon points="69.7,27.8 67.4,36.1 60.3,31.2" fill="#22D3EE"/><polygon points="30.3,72.2 32.6,63.9 39.7,68.8" fill="#22C55E"/></svg>
@@ -32,13 +34,15 @@ select,input{background:#0d1015;color:var(--tx);border:1px solid var(--line);bor
 <div class="banner" id="banner">Another device wants to pair. Type this code on it:<b id="code"></b></div>
 <section class="card"><h2>Devices on this Wi-Fi</h2><div id="devs"></div></section>
 <div style="display:grid;gap:16px;align-content:start">
-<section class="card"><h2>Transfers</h2><div class="empty">No transfers yet.</div>
+<section class="card"><h2>Transfers</h2><div id="trs"><div class="empty">No transfers yet.</div></div>
 <div style="margin-top:8px">Speed limit <select id="cap"><option value="auto">Safe / Auto</option><option value="10">10 MB/s</option><option value="25">25 MB/s</option><option value="unlimited">Unlimited</option></select></div></section>
+<section class="card"><h2>Shared folders</h2><div id="shares"></div><div style="margin-top:8px"><button class="alt small" id="addShare">Add folder</button></div></section>
 <section class="card"><h2>Controller &amp; apps</h2><div class="empty">Virtual controller: not set up yet (coming in a later update).</div></section>
 <section class="card" id="autoCard" style="display:none"><h2>Windows</h2><label><input type="checkbox" id="auto"> Start with Windows</label></section>
 </div></main>
 <div class="modal" id="modal"><div><div id="mt"></div><input id="pin" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="000000"><div class="err" id="err"></div>
 <button id="ok">Pair</button> <button class="ghost" id="cancel">Cancel</button></div></div>
+<div class="modal wide" id="bm"><div><div id="bt" style="font-weight:600"></div><div class="list" id="bl"></div><div class="err" id="be"></div><button class="ghost" id="bc">Close</button></div></div>
 <script>
 const T="__UI_TOKEN__";let cur=null,busy=false;
 const H={"X-UI-Token":T,"Content-Type":"application/json"};
@@ -48,7 +52,9 @@ async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:H,b
 function row(d,online){const e=document.createElement("div");e.className="row";
 e.innerHTML='<span class="dot'+(online?'':' off')+'"></span><div class="n"></div>';
 const n=e.querySelector(".n");n.textContent=(icon[d.type]||"")+" "+d.name;const s=document.createElement("span");s.textContent=online?(d.ip||""):"offline";n.appendChild(s);
-if(d.paired){const t=document.createElement("span");t.className="tag";t.textContent=online?"Connected":"Paired";e.appendChild(t)}
+if(d.paired){const t=document.createElement("span");t.className="tag";t.textContent=online?"Connected":"Paired";e.appendChild(t);
+if(online){const f=document.createElement("button");f.className="small";f.textContent="Files";f.onclick=()=>openBrowse(d,"","");e.appendChild(f);
+const g=document.createElement("button");g.className="small alt";g.textContent="Send";g.onclick=async()=>{const r=await api("/ui/send",{id:d.id});if(!r.ok)alert(r.j.error||"Failed")};e.appendChild(g)}}
 else if(online){const b=document.createElement("button");b.textContent="Pair";b.onclick=()=>startPair(d);e.appendChild(b)}
 return e}
 async function startPair(d){const r=await api("/ui/pair/start",{id:d.id});if(!r.ok){alert(r.j.error||"Could not reach the device");return}
@@ -64,6 +70,29 @@ $("me").textContent=s.self.name;const box=$("devs");box.innerHTML="";
 if(!box.children.length)box.innerHTML='<div class="empty">Looking for devices… open SyncDecK on another device on this Wi-Fi.</div>';
 if(document.activeElement!==$("cap"))$("cap").value=s.speedCap;
 $("autoCard").style.display=s.autostart.supported?"block":"none";$("auto").checked=s.autostart.enabled;
-$("banner").style.display=s.pending?"block":"none";if(s.pending)$("code").textContent=s.pending.code.replace(/(\d{3})(\d{3})/,"$1 $2")}finally{busy=false}}
+renderExtra(s);$("banner").style.display=s.pending?"block":"none";if(s.pending)$("code").textContent=s.pending.code.replace(/(\d{3})(\d{3})/,"$1 $2")}finally{busy=false}}
+
+const fmt=n=>n>1e9?(n/1e9).toFixed(1)+" GB":n>1e6?(n/1e6).toFixed(1)+" MB":n>1e3?Math.round(n/1e3)+" KB":n+" B";
+const media=/\.(mp4|mkv|webm|mov|m4v|avi|mp3|m4a|aac|flac|wav|ogg|opus)$/i;
+let bdev=null;
+$("bc").onclick=()=>$("bm").style.display="none";
+async function openBrowse(d,share,path){bdev=d;$("be").textContent="";const r=await api("/ui/browse?id="+d.id+"&share="+encodeURIComponent(share)+"&path="+encodeURIComponent(path));
+if(!r.ok){alert(r.j.error||"Could not open");return}$("bm").style.display="flex";
+$("bt").textContent=d.name+(share?"  /  "+path:"");const L=$("bl");L.innerHTML="";
+const add=(txt,sz,fn)=>{const e=document.createElement("div");e.className="item";const a=document.createElement("span");a.textContent=txt;e.appendChild(a);if(sz){const z=document.createElement("span");z.className="sz";z.textContent=sz;e.appendChild(z)}e.onclick=fn;L.appendChild(e);return e};
+if(!share){(r.j.shares||[]).forEach(s=>add("📁 "+s.name,"",()=>openBrowse(d,s.id,"")));if(!(r.j.shares||[]).length)L.innerHTML='<div class="empty">This device is not sharing any folder yet.</div>';return}
+if(path)add("⬆️  Back","",()=>{const p=path.split("/").filter(Boolean);p.pop();openBrowse(d,share,p.join("/"))});
+(r.j.entries||[]).forEach(en=>{const rel=(path?path+"/":"")+en.name;
+if(en.dir)add("📁 "+en.name,"",()=>openBrowse(d,share,rel));
+else{const row=add("📄 "+en.name,fmt(en.size),null);row.onclick=null;
+const bs=document.createElement("span");bs.style.cssText="display:flex;gap:6px;margin-left:10px";
+if(media.test(en.name)){const p=document.createElement("button");p.className="small";p.textContent="Play";p.onclick=async()=>{const u=await api("/ui/playurl?id="+d.id+"&share="+encodeURIComponent(share)+"&path="+encodeURIComponent(rel));if(u.ok)window.open(u.j.url,"_blank")};bs.appendChild(p)}
+const dl=document.createElement("button");dl.className="small alt";dl.textContent="Download";dl.onclick=async()=>{const x=await api("/ui/download",{id:d.id,share,path:rel});$("be").textContent=x.ok?"Started — see Transfers":(x.j.error||"Failed")};bs.appendChild(dl);row.appendChild(bs)}})}
+$("addShare").onclick=async()=>{const r=await api("/ui/share/add",{});if(!r.ok)alert(r.j.error||"Failed")};
+function renderExtra(s){const sh=$("shares");sh.innerHTML="";(s.shares||[]).forEach(x=>{const e=document.createElement("div");e.className="row";const n=document.createElement("div");n.className="n";n.textContent="📁 "+x.name;const sp=document.createElement("span");sp.textContent=x.path;n.appendChild(sp);e.appendChild(n);const b=document.createElement("button");b.className="ghost small";b.textContent="Remove";b.onclick=()=>api("/ui/share/remove",{id:x.id});e.appendChild(b);sh.appendChild(e)});
+if(!(s.shares||[]).length)sh.innerHTML='<div class="empty">Nothing shared yet.</div>';
+const t=$("trs");t.innerHTML="";(s.transfers||[]).forEach(x=>{const e=document.createElement("div");e.style.padding="6px 0";const pc=x.total>0?Math.min(100,x.done*100/x.total):(x.status=="done"?100:0);
+e.innerHTML='<div></div><div class="bar'+(x.status=="done"?" done":"")+'"><i style="width:'+pc+'%"></i></div>';e.firstChild.textContent=(x.dir=="down"?"⬇ ":"⬆ ")+x.name+" · "+x.peer+" · "+(x.status=="error"?"failed: "+x.err:x.status=="done"?"done":fmt(x.done)+(x.total>0?" / "+fmt(x.total):""));t.appendChild(e)});
+if(!(s.transfers||[]).length)t.innerHTML='<div class="empty">No transfers yet.</div>'}
 setInterval(tick,1000);tick();
 </script></body></html>

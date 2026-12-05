@@ -40,7 +40,9 @@ class SyncService : Service() {
             cpu = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "syncdeck:cpu")
                 .apply { setReferenceCounted(false); acquire() }
         }
-        Engine.get(this).start()
+        val eng = Engine.get(this)
+        eng.onPairShown = { code, name -> showPairNotification(code, name) }
+        eng.start()
         return START_STICKY
     }
 
@@ -49,6 +51,28 @@ class SyncService : Service() {
         multicast?.release(); wifi?.release(); cpu?.release()
         multicast = null; wifi = null; cpu = null
         super.onDestroy()
+    }
+
+    /** Shows the 6-digit code even when the app is minimized or the screen is off. */
+    @Suppress("DEPRECATION")
+    private fun showPairNotification(code: String, from: String) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val open = PendingIntent.getActivity(
+            this, 1, Intent(this, MainActivity::class.java),
+            if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
+        )
+        val b = if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(
+                NotificationChannel("syncdeck_pair", "SyncDecK pairing", NotificationManager.IMPORTANCE_HIGH)
+            )
+            Notification.Builder(this, "syncdeck_pair").setTimeoutAfter(120_000)
+        } else {
+            Notification.Builder(this).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL)
+        }
+        nm.notify(2, b.setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("$from wants to pair")
+            .setContentText("Type this code on it: ${code.substring(0, 3)} ${code.substring(3)}")
+            .setContentIntent(open).setAutoCancel(true).build())
     }
 
     @Suppress("DEPRECATION")

@@ -6,3 +6,4 @@ local.properties
 android-app/app/syncdeck.jks
 pc-windows/go.sum.bak
 .idea/
+pc-windows/rsrc_windows_amd64.syso

@@ -1,0 +1,202 @@
+package app.syncdeck.ui
+
+import android.app.Activity
+import android.app.Dialog
+import android.app.UiModeManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import app.syncdeck.core.Device
+import app.syncdeck.core.Engine
+import org.json.JSONObject
+
+/** Browse another device's shared folders: Play (stream), Download, or Send a file to it. */
+class BrowserActivity : Activity() {
+    private lateinit var kit: Kit
+    private lateinit var engine: Engine
+    private lateinit var list: LinearLayout
+    private lateinit var title: TextView
+    private lateinit var status: TextView
+    private var devId = ""
+    private var devName = ""
+    private var share = ""
+    private var path = ""
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val um = getSystemService(UI_MODE_SERVICE) as UiModeManager
+        val tv = um.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        kit = Kit(this, if (tv) 1.35f else 1f)
+        engine = Engine.get(this)
+        devId = intent.getStringExtra("id") ?: ""
+        devName = intent.getStringExtra("name") ?: "Device"
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(kit.dp(20), kit.dp(24), kit.dp(20), kit.dp(24))
+        }
+        title = kit.text(devName, 20f, bold = true)
+        root.addView(title)
+        status = kit.text("", 13f, Theme.MUTED)
+        root.addView(status)
+        val send = kit.text("Send a file to $devName", 15f, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, kit.dp(14), 0, kit.dp(14))
+        }
+        kit.clickable(send) { pickFile() }
+        root.addView(send, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = kit.dp(12); bottomMargin = kit.dp(8) })
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(list)
+        setContentView(ScrollView(this).apply { setBackgroundColor(Theme.BG); isFillViewport = true; addView(root) })
+        load()
+    }
+
+    private fun dev(): Device? = engine.discovery.find(devId)
+
+    private fun load() {
+        val d = dev()
+        if (d == null) { status.text = "Device is offline"; return }
+        status.text = "Loading…"
+        Thread {
+            try {
+                val j = if (share.isEmpty()) engine.getJson(d, "/api/shares", emptyMap())
+                else engine.getJson(d, "/api/list", mapOf("share" to share, "path" to path))
+                runOnUiThread { render(j) }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = e.message ?: "Failed" }
+            }
+        }.start()
+    }
+
+    private fun row(label: String, right: String, onClick: () -> Unit): View {
+        val r = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(kit.dp(16), kit.dp(12), kit.dp(16), kit.dp(12))
+        }
+        r.addView(kit.text(label, 16f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (right.isNotEmpty()) r.addView(kit.text(right, 13f, Theme.MUTED))
+        kit.clickable(r, 14, onClick)
+        r.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { setMargins(0, kit.dp(4), 0, kit.dp(4)) }
+        return r
+    }
+
+    private fun render(j: JSONObject) {
+        status.text = ""
+        list.removeAllViews()
+        if (share.isEmpty()) {
+            title.text = devName
+            val arr = j.optJSONArray("shares")
+            if (arr == null || arr.length() == 0) status.text = "Nothing shared on this device"
+            for (i in 0 until (arr?.length() ?: 0)) {
+                val s = arr!!.getJSONObject(i)
+                list.addView(row("📁  " + s.optString("name"), "") { share = s.optString("id"); path = ""; load() })
+            }
+            return
+        }
+        title.text = "$devName  /  $path"
+        val arr = j.optJSONArray("entries")
+        if (arr == null || arr.length() == 0) status.text = "Empty folder"
+        for (i in 0 until (arr?.length() ?: 0)) {
+            val e = arr!!.getJSONObject(i)
+            val name = e.optString("name")
+            val rel = if (path.isEmpty()) name else "$path/$name"
+            if (e.optBoolean("dir")) {
+                list.addView(row("📁  $name", "") { path = rel; load() })
+            } else {
+                list.addView(row("📄  $name", Kit.size(e.optLong("size"))) { fileDialog(name, rel) })
+            }
+        }
+        if (list.childCount > 0) list.getChildAt(0).requestFocus()
+    }
+
+    private fun fileDialog(name: String, rel: String) {
+        val d = dev() ?: return
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(kit.dp(24), kit.dp(20), kit.dp(24), kit.dp(20))
+            setBackgroundColor(Theme.CARD)
+        }
+        col.addView(kit.text(name, 16f, bold = true))
+        fun btn(label: String, action: () -> Unit) {
+            val b = kit.text(label, 18f, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, kit.dp(14), 0, kit.dp(14)) }
+            kit.clickable(b, 12) { dialog.dismiss(); action() }
+            col.addView(b, LinearLayout.LayoutParams(kit.dp(260), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(10) })
+        }
+        if (Kit.isMedia(name)) btn("▶  Play (stream)") {
+            startActivity(Intent(this, PlayerActivity::class.java)
+                .putExtra("url", engine.streamUrl(d, share, rel))
+                .putExtra("title", name)
+                .putExtra("pid", engine.authHeaders(d)["X-Peer-Id"])
+                .putExtra("tok", engine.authHeaders(d)["X-Token"]))
+        }
+        btn("⬇  Download") {
+            engine.download(d, share, rel, name)
+            Toast.makeText(this, "Download started — see Transfers on the home screen", Toast.LENGTH_LONG).show()
+        }
+        btn("Cancel") {}
+        dialog.setContentView(col)
+        dialog.show()
+    }
+
+    // ---------- send a file ----------
+
+    private fun pickFile() {
+        try {
+            startActivityForResult(
+                Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 42
+            )
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "This device has no file picker. Send from your phone or PC instead.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri: Uri = data?.data ?: return
+        if (requestCode != 42 || resultCode != RESULT_OK) return
+        val d = dev() ?: run { Toast.makeText(this, "Device is offline", Toast.LENGTH_SHORT).show(); return }
+        var name = "file"
+        var size = -1L
+        contentResolver.query(uri, null, null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val ni = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val si = c.getColumnIndex(OpenableColumns.SIZE)
+                if (ni >= 0) name = c.getString(ni) ?: name
+                if (si >= 0 && !c.isNull(si)) size = c.getLong(si)
+            }
+        }
+        if (size < 0) size = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+        val input = contentResolver.openInputStream(uri)
+        if (size < 0 || input == null) {
+            Toast.makeText(this, "Could not read that file", Toast.LENGTH_LONG).show()
+            return
+        }
+        engine.send(d, name, size, input)
+        Toast.makeText(this, "Sending — see Transfers on the home screen", Toast.LENGTH_LONG).show()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        when {
+            path.isNotEmpty() -> { path = path.substringBeforeLast('/', ""); load() }
+            share.isNotEmpty() -> { share = ""; load() }
+            else -> super.onBackPressed()
+        }
+    }
+}

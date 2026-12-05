@@ -2,9 +2,13 @@ package app.syncdeck.core
 
 import android.content.Context
 import fi.iki.elonen.NanoHTTPD
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
+import java.util.concurrent.CopyOnWriteArrayList
 import java.security.MessageDigest
 import java.security.SecureRandom
 
@@ -16,13 +20,39 @@ private class Pending(
 )
 
 /** Owns discovery, the local HTTP server, and pairing. One per app process. */
-class Engine private constructor(ctx: Context) {
-    val config = Config(ctx)
+class Engine private constructor(private val appCtx: Context) {
+    val config = Config(appCtx)
     val self = Self(config.deviceId, config.deviceName, config.deviceType)
     val discovery = Discovery(self, Protocol.HTTP_PORT)
     private var server: ApiServer? = null
     private var started = false
     private var pending: Pending? = null
+    val limiter = Limiter()
+    val transfers = CopyOnWriteArrayList<Transfer>()
+    private var nextId = 0
+
+    /** Called when another device asks to pair, so the service can show the code even if the app is closed. */
+    @Volatile var onPairShown: ((String, String) -> Unit)? = null
+
+    init { applyCap() }
+
+    fun applyCap() {
+        limiter.setMBps(when (config.speedCap) { "10" -> 10; "25" -> 25; "unlimited" -> 0; else -> 20 })
+    }
+
+    fun newTransfer(name: String, peer: String, dir: String, total: Long): Transfer {
+        synchronized(transfers) {
+            val t = Transfer(++nextId, name, peer, dir, total)
+            transfers.add(t)
+            while (transfers.size > 20) transfers.removeAt(0)
+            return t
+        }
+    }
+
+    fun finish(t: Transfer, err: String?) {
+        t.err = err ?: ""
+        t.status = if (err == null) "done" else "error"
+    }
 
     @Synchronized
     fun start() {
@@ -59,9 +89,14 @@ class Engine private constructor(ctx: Context) {
     fun onPairRequest(b: JSONObject): Reply {
         val id = b.optString("id")
         if (id.isEmpty()) return reply(400, false, "bad request")
+        val cur = pending
+        if (cur != null && System.currentTimeMillis() < cur.expires && cur.peerId != id) {
+            return reply(409, false, "busy") // another pairing is in progress
+        }
         val code = String.format("%06d", SecureRandom().nextInt(1_000_000))
         pending = Pending(code, id, b.optString("name"), b.optString("type"),
             System.currentTimeMillis() + 120_000)
+        onPairShown?.invoke(code, b.optString("name"))
         return reply(200, true)
     }
 
@@ -148,6 +183,120 @@ class Engine private constructor(ctx: Context) {
         "Could not reach ${dev.name}"
     }
 
+    // ---------- files, streaming, transfers ----------
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    private fun open(dev: Device, method: String, path: String, q: Map<String, String>): HttpURLConnection {
+        val qs = q.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
+        val c = URL("http://${dev.ip}:${dev.port}$path" + (if (qs.isEmpty()) "" else "?$qs"))
+            .openConnection() as HttpURLConnection
+        c.connectTimeout = 4000
+        c.readTimeout = 60000
+        c.requestMethod = method
+        for ((k, v) in authHeaders(dev)) c.setRequestProperty(k, v)
+        return c
+    }
+
+    fun authHeaders(dev: Device): Map<String, String> =
+        mapOf("X-Peer-Id" to self.id, "X-Token" to (config.peers()[dev.id]?.token ?: ""))
+
+    fun streamUrl(dev: Device, share: String, rel: String) =
+        "http://${dev.ip}:${dev.port}/api/file?share=${enc(share)}&path=${enc(rel)}"
+
+    /** Lists shares ("/api/shares") or a folder ("/api/list"). Call from a background thread. */
+    fun getJson(dev: Device, path: String, q: Map<String, String>): JSONObject {
+        val c = open(dev, "GET", path, q)
+        try {
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
+            val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+            if (code != 200) throw Exception(json.optString("error").ifEmpty { "device refused ($code)" })
+            return json
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Pulls one file into Downloads/SyncDecK in the background. */
+    fun download(dev: Device, share: String, rel: String, name: String): Transfer {
+        val t = newTransfer(name, dev.name, "down", 0)
+        Thread {
+            var target: SaveTarget? = null
+            var ok = false
+            try {
+                val c = open(dev, "GET", "/api/file", mapOf("share" to share, "path" to rel))
+                if (c.responseCode != 200) throw Exception("device refused")
+                t.total = c.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+                target = Storage.open(appCtx, name)
+                ThrottledInputStream(c.inputStream, limiter, { t.done += it }).use { it.copyTo(target.out, 65536) }
+                ok = t.total < 0 || t.done == t.total
+                if (!ok) t.err = "incomplete"
+                c.disconnect()
+            } catch (e: Exception) {
+                t.err = e.message ?: "failed"
+            } finally {
+                try { target?.out?.close() } catch (_: Exception) {}
+                target?.finish(ok)
+            }
+            finish(t, if (ok) null else t.err.ifEmpty { "failed" })
+        }.start()
+        return t
+    }
+
+    /** Pushes a file to another device in the background. */
+    fun send(dev: Device, name: String, size: Long, input: InputStream) {
+        val t = newTransfer(name, dev.name, "up", size)
+        Thread {
+            var ok = false
+            try {
+                val c = open(dev, "PUT", "/api/upload", mapOf("name" to name))
+                c.doOutput = true
+                c.setFixedLengthStreamingMode(size)
+                ThrottledInputStream(input, limiter, { t.done += it }).use { ins ->
+                    c.outputStream.use { ins.copyTo(it, 65536) }
+                }
+                ok = c.responseCode == 200
+                if (!ok) t.err = "device refused"
+                c.disconnect()
+            } catch (e: Exception) {
+                t.err = e.message ?: "failed"
+            }
+            finish(t, if (ok) null else t.err.ifEmpty { "failed" })
+        }.start()
+    }
+
+    /** Receives a file straight to storage (no big memory use). */
+    fun receive(peerId: String, name: String, length: Long, input: InputStream): Reply {
+        if (length < 0) return reply(411, false, "length required")
+        val target = try { Storage.open(appCtx, name) } catch (_: Exception) {
+            return reply(500, false, "cannot save")
+        }
+        val t = newTransfer(target.name, config.peers()[peerId]?.name ?: peerId, "down", length)
+        var ok = false
+        try {
+            val buf = ByteArray(65536)
+            var left = length
+            while (left > 0) {
+                val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                if (n < 0) break
+                limiter.acquire(n)
+                target.out.write(buf, 0, n)
+                t.done += n
+                left -= n
+            }
+            ok = left == 0L
+        } catch (_: Exception) {
+        } finally {
+            try { target.out.close() } catch (_: Exception) {}
+            target.finish(ok)
+        }
+        finish(t, if (ok) null else "incomplete")
+        return if (ok) Reply(200, JSONObject().put("ok", true).put("saved", target.name))
+        else reply(500, false, "incomplete")
+    }
+
     companion object {
         @Volatile private var inst: Engine? = null
         fun get(ctx: Context): Engine =
@@ -158,15 +307,20 @@ class Engine private constructor(ctx: Context) {
 class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
     private fun status(code: Int) = when (code) {
         200 -> Response.Status.OK
+        206 -> Response.Status.PARTIAL_CONTENT
         400 -> Response.Status.BAD_REQUEST
         401 -> Response.Status.UNAUTHORIZED
         403 -> Response.Status.FORBIDDEN
         404 -> Response.Status.NOT_FOUND
+        409 -> Response.Status.CONFLICT
+        411 -> Response.Status.LENGTH_REQUIRED
         else -> Response.Status.INTERNAL_ERROR
     }
 
     private fun out(r: Reply): Response =
         newFixedLengthResponse(status(r.status), "application/json", r.body.toString())
+
+    private fun err(code: Int, msg: String) = out(Reply(code, JSONObject().put("ok", false).put("error", msg)))
 
     private fun body(s: IHTTPSession): JSONObject {
         val files = HashMap<String, String>()
@@ -174,19 +328,110 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
         return JSONObject(files["postData"] ?: "{}")
     }
 
-    override fun serve(session: IHTTPSession): Response {
-        return try {
-            val post = session.method == Method.POST
-            when {
-                session.uri == "/api/info" -> out(e.info())
-                session.uri == "/api/pair/request" && post -> out(e.onPairRequest(body(session)))
-                session.uri == "/api/pair/confirm" && post -> out(e.onPairConfirm(body(session)))
-                session.uri == "/api/ping" ->
-                    out(e.onPing(session.headers["x-peer-id"], session.headers["x-token"]))
-                else -> out(Reply(404, JSONObject().put("ok", false)))
-            }
-        } catch (t: Exception) {
-            out(Reply(500, JSONObject().put("ok", false)))
+    /** Token in headers (apps, players) or in the URL (browser playback). Returns the peer id. */
+    private fun authPeer(s: IHTTPSession): String? {
+        var id = s.headers["x-peer-id"]
+        var tok = s.headers["x-token"]
+        if (id.isNullOrEmpty()) {
+            id = s.parms["pid"]
+            tok = s.parms["tok"]
         }
+        return if (e.config.checkToken(id ?: "", tok ?: "")) id else null
+    }
+
+    override fun serve(session: IHTTPSession): Response {
+        try {
+            val post = session.method == Method.POST
+            val uri = session.uri
+            when (uri) {
+                "/api/info" -> return out(e.info())
+                "/api/pair/request" -> return if (post) out(e.onPairRequest(body(session))) else err(400, "bad request")
+                "/api/pair/confirm" -> return if (post) out(e.onPairConfirm(body(session))) else err(400, "bad request")
+                "/api/ping" -> return out(e.onPing(session.headers["x-peer-id"], session.headers["x-token"]))
+                "/api/shares", "/api/list", "/api/file", "/api/upload" -> {
+                    val peer = authPeer(session) ?: return err(401, "not paired")
+                    return files(session, uri, peer)
+                }
+            }
+            return err(404, "not found")
+        } catch (t: Exception) {
+            return err(500, "error")
+        }
+    }
+
+    private fun files(s: IHTTPSession, uri: String, peer: String): Response {
+        val share = s.parms["share"] ?: ""
+        val rel = s.parms["path"] ?: ""
+        when (uri) {
+            "/api/shares" -> {
+                val arr = JSONArray()
+                LocalShares.roots().forEachIndexed { i, r ->
+                    arr.put(JSONObject().put("id", i.toString()).put("name", r.first))
+                }
+                return out(Reply(200, JSONObject().put("ok", true).put("shares", arr)))
+            }
+            "/api/list" -> {
+                val dir = LocalShares.resolve(share, rel)
+                if (dir == null || !dir.isDirectory) return err(404, "cannot open folder")
+                val items = (dir.listFiles() ?: emptyArray())
+                    .filter { !it.name.startsWith(".") }
+                    .sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
+                val arr = JSONArray()
+                for (f in items) {
+                    arr.put(JSONObject().put("name", f.name).put("dir", f.isDirectory)
+                        .put("size", if (f.isDirectory) 0 else f.length()))
+                }
+                return out(Reply(200, JSONObject().put("ok", true).put("entries", arr)))
+            }
+            "/api/upload" -> {
+                if (s.method != Method.PUT) return err(400, "use PUT")
+                val len = s.headers["content-length"]?.toLongOrNull() ?: -1L
+                return out(e.receive(peer, s.parms["name"] ?: "file", len, s.inputStream))
+            }
+        }
+        // /api/file with Range support (206 Partial Content) so players can seek and stream
+        val f = LocalShares.resolve(share, rel)
+        if (f == null || !f.isFile) return err(404, "not found")
+        val len = f.length()
+        var start = 0L
+        var end = len - 1
+        var partial = false
+        val range = s.headers["range"]
+        if (range != null && range.startsWith("bytes=")) {
+            val spec = range.substring(6).substringBefore(",")
+            val a = spec.substringBefore("-")
+            val b = spec.substringAfter("-", "")
+            if (a.isEmpty()) {
+                start = maxOf(0L, len - (b.toLongOrNull() ?: 0L))
+            } else {
+                start = a.toLongOrNull() ?: 0L
+                if (b.isNotEmpty()) end = minOf(end, b.toLongOrNull() ?: end)
+            }
+            partial = true
+            if (start >= len || start > end) {
+                val r = newFixedLengthResponse(Response.Status.RANGE_NOT_SATISFIABLE, "text/plain", "")
+                r.addHeader("Content-Range", "bytes */$len")
+                return r
+            }
+        }
+        val count = end - start + 1
+        val input = java.io.FileInputStream(f)
+        var skipped = 0L
+        while (skipped < start) {
+            val n = input.skip(start - skipped)
+            if (n <= 0) break
+            skipped += n
+        }
+        val whole = !partial
+        val t = if (whole) e.newTransfer(f.name, e.config.peers()[peer]?.name ?: peer, "up", len) else null
+        val stream = ThrottledInputStream(input, e.limiter, { n -> if (t != null) t.done += n }) {
+            if (t != null) e.finish(t, if (t.done >= t.total) null else "stopped")
+        }
+        val ext = f.name.substringAfterLast('.', "").lowercase()
+        val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+        val r = newFixedLengthResponse(if (partial) Response.Status.PARTIAL_CONTENT else Response.Status.OK, mime, stream, count)
+        r.addHeader("Accept-Ranges", "bytes")
+        if (partial) r.addHeader("Content-Range", "bytes $start-$end/$len")
+        return r
     }
 }

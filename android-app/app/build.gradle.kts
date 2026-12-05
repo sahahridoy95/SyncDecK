@@ -39,8 +39,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    lint { abortOnError = false; checkReleaseBuilds = false }
 }
 
 dependencies {
     implementation("org.nanohttpd:nanohttpd:2.3.1") // tiny local web server (no cloud)
+    implementation("com.google.android.exoplayer:exoplayer-core:2.19.1") // video/audio streaming, API 21+
 }

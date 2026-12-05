@@ -54,6 +54,11 @@ class Config(ctx: Context) {
         sp.edit().putString("peers", o.toString()).apply()
     }
 
+    /** "auto" | "10" | "25" | "unlimited" */
+    var speedCap: String
+        get() = sp.getString("speedCap", "auto") ?: "auto"
+        set(v) { sp.edit().putString("speedCap", v).apply() }
+
     fun isPaired(id: String) = peers().containsKey(id)
 
     fun checkToken(id: String, token: String) =

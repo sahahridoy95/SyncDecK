@@ -26,6 +26,8 @@ type Config struct {
 	Peers      map[string]Peer `json:"peers"`
 	// SpeedCap: "auto", "10", "25" or "unlimited" (applied in Milestone 2).
 	SpeedCap string `json:"speedCap"`
+	// Shares are the folders this PC offers to paired devices.
+	Shares []string `json:"shares"`
 }
 
 func randHex(n int) string {

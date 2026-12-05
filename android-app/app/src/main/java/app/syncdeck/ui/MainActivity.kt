@@ -26,6 +26,7 @@ import app.syncdeck.R
 import app.syncdeck.core.Device
 import app.syncdeck.core.Engine
 import app.syncdeck.core.SyncService
+import android.content.Intent
 
 private object C {
     val BG = Color.parseColor("#0B0D11")
@@ -47,6 +48,8 @@ class MainActivity : Activity() {
     private var isTv = false
     private var scale = 1f
     private var lastSig = ""
+    private lateinit var transfersBox: LinearLayout
+    private lateinit var speedRow: TextView
 
     private val tick = object : Runnable {
         override fun run() {
@@ -61,10 +64,17 @@ class MainActivity : Activity() {
         isTv = um.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
         scale = if (isTv) 1.35f else 1f
         engine = Engine.get(this)
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0
-        ) {
-            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+        if (Build.VERSION.SDK_INT >= 23) {
+            val want = ArrayList<String>()
+            if (Build.VERSION.SDK_INT >= 33) {
+                want += listOf("android.permission.POST_NOTIFICATIONS", "android.permission.READ_MEDIA_VIDEO",
+                    "android.permission.READ_MEDIA_AUDIO", "android.permission.READ_MEDIA_IMAGES")
+            } else {
+                want += "android.permission.READ_EXTERNAL_STORAGE"
+                if (Build.VERSION.SDK_INT <= 28) want += "android.permission.WRITE_EXTERNAL_STORAGE"
+            }
+            val missing = want.filter { checkSelfPermission(it) != 0 }
+            if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
         }
         SyncService.start(this)
         setContentView(buildUi())
@@ -149,6 +159,7 @@ class MainActivity : Activity() {
             root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(devicesBox) })
             buildMobileBottom(root)
         }
+        buildExtras(root)
         return ScrollView(this).apply { setBackgroundColor(C.BG); isFillViewport = true; addView(root) }
     }
 
@@ -156,12 +167,31 @@ class MainActivity : Activity() {
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { topMargin = dp(top); bottomMargin = dp(bottom) }
 
+    private val capNames = linkedMapOf("auto" to "Safe / Auto", "10" to "10 MB/s", "25" to "25 MB/s", "unlimited" to "Unlimited")
+
+    private fun capLabel() = "Speed limit:  " + (capNames[engine.config.speedCap] ?: "Safe / Auto") + "   ▸"
+
+    private fun buildExtras(root: LinearLayout) {
+        speedRow = text(capLabel(), 16f, bold = true).apply { setPadding(dp(16), dp(14), dp(16), dp(14)) }
+        clickable(speedRow) {
+            val keys = capNames.keys.toList()
+            val next = keys[(keys.indexOf(engine.config.speedCap).coerceAtLeast(0) + 1) % keys.size]
+            engine.config.speedCap = next
+            engine.applyCap()
+            speedRow.text = capLabel()
+        }
+        root.addView(speedRow, lp(top = 20))
+        root.addView(text("Transfers", 13f, C.MUTED, true), lp(top = 20, bottom = 8))
+        transfersBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(transfersBox)
+    }
+
     private fun buildMobileTop(root: LinearLayout) { /* device pills are shown below the header */ }
 
     private fun buildMobileBottom(root: LinearLayout) {
         val files = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); background = box(false) }
         files.addView(text("Folders & videos", 16f, bold = true))
-        files.addView(text("Shared folders, Play and Transfer arrive in the next update.", 13f, C.MUTED))
+        files.addView(text("Tap a connected device above to browse its folders, play videos or send files.", 13f, C.MUTED))
         root.addView(files, lp(top = 20))
         val row = LinearLayout(this)
         for (label in listOf("Remote", "Gamepad")) {
@@ -175,8 +205,8 @@ class MainActivity : Activity() {
     private fun buildTvCards(root: LinearLayout) {
         val items = listOf(
             "Connected Devices" to "See and pair devices",
-            "Media Folders" to "Coming soon",
-            "Video Player" to "Coming soon",
+            "Media Folders" to "Open a device below",
+            "Video Player" to "Open a device below",
             "Receiver Status" to "Ready to receive"
         )
         for (pair in items.chunked(2)) {
@@ -185,7 +215,7 @@ class MainActivity : Activity() {
                 val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(22), dp(20), dp(22)) }
                 card.addView(text(title, 20f, bold = true))
                 card.addView(text(sub, 14f, C.MUTED))
-                clickable(card, 20) { if (title != "Connected Devices" && title != "Receiver Status") soon() }
+                clickable(card, 20) { if (title == "Media Folders" || title == "Video Player") Toast.makeText(this, "Pick a connected device below", Toast.LENGTH_SHORT).show() }
                 row.addView(card, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(6), dp(6), dp(6), dp(6)) })
             }
             root.addView(row, lp(top = 16))
@@ -203,6 +233,7 @@ class MainActivity : Activity() {
         } else {
             banner.visibility = View.GONE
         }
+        showTransfers()
         val online = engine.discovery.online()
         val ids = online.map { it.id }.toSet()
         val offline = engine.config.peers().values.filter { it.id !in ids }
@@ -217,16 +248,40 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showTransfers() {
+        transfersBox.removeAllViews()
+        val list = engine.transfers.toList().asReversed()
+        if (list.isEmpty()) {
+            transfersBox.addView(text("No transfers yet.", 14f, C.MUTED))
+            return
+        }
+        for (t in list.take(6)) {
+            val arrow = if (t.dir == "down") "⬇" else "⬆"
+            val state = when {
+                t.status == "error" -> "failed: ${t.err}"
+                t.status == "done" -> "done"
+                t.total > 0 -> "${Kit.size(t.done)} / ${Kit.size(t.total)}"
+                else -> Kit.size(t.done)
+            }
+            val col = if (t.status == "error") Color.parseColor("#F87171") else if (t.status == "done") C.GREEN else C.TEXT
+            transfersBox.addView(text("$arrow ${t.name} · ${t.peer} · $state", 13f, col).apply { setPadding(0, dp(4), 0, dp(4)) })
+        }
+    }
+
     private fun deviceView(name: String, type: String, paired: Boolean, online: Boolean, dev: Device?): View {
         val icon = when (type) { "tv" -> "📺"; "pc" -> "🖥️"; else -> "📱" }
-        val status = when { paired && online -> "Connected"; paired -> "Offline"; else -> "Tap to pair" }
+        val status = when { paired && online -> "Connected · tap to open"; paired -> "Offline"; else -> "Tap to pair" }
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
         v.addView(text("$icon  $name", 16f, bold = true))
         v.addView(text(status, 13f, if (paired && online) C.GREEN else if (paired) C.OFF else C.CYAN))
-        clickable(v, 14) { if (dev != null && !paired) startPair(dev) }
+        clickable(v, 14) {
+            if (dev == null) return@clickable
+            if (!paired) startPair(dev)
+            else startActivity(Intent(this, BrowserActivity::class.java).putExtra("id", dev.id).putExtra("name", dev.name))
+        }
         val w = if (isTv) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
         v.layoutParams = LinearLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { setMargins(dp(4), dp(4), dp(8), dp(4)) }

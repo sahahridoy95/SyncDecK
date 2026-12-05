@@ -40,17 +40,25 @@ type App struct {
 	pend    *pending
 	uiToken string
 	srv     *http.Server
-	client  *http.Client
+	client  *http.Client // short timeout, for small requests
+	stream  *http.Client // no overall timeout, for big files
+	Lim     *Limiter
+	Tr      *Transfers
 }
 
 func New(cfg *Config, udpPort, httpPort int) *App {
 	self := Self{ID: cfg.DeviceID, Name: cfg.DeviceName, Type: "pc"}
-	return &App{
+	a := &App{
 		Cfg: cfg, Self: self, UDPPort: udpPort, HTTPPort: httpPort,
 		Disc:    NewDiscovery(self, udpPort, httpPort),
 		uiToken: randHex(16),
 		client:  &http.Client{Timeout: 5 * time.Second},
+		stream:  &http.Client{},
+		Lim:     &Limiter{},
+		Tr:      &Transfers{},
 	}
+	a.applyCap()
+	return a
 }
 
 func (a *App) DashboardURL() string { return fmt.Sprintf("http://127.0.0.1:%d/", a.HTTPPort) }
@@ -84,6 +92,16 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/pair/request", a.apiPairRequest)
 	mux.HandleFunc("/api/pair/confirm", a.apiPairConfirm)
 	mux.HandleFunc("/api/ping", a.apiPing)
+	mux.HandleFunc("/api/shares", a.authed(a.apiShares))
+	mux.HandleFunc("/api/list", a.authed(a.apiList))
+	mux.HandleFunc("/api/file", a.authed(a.apiFile))
+	mux.HandleFunc("/api/upload", a.authed(a.apiUpload))
+	mux.HandleFunc("/ui/browse", a.local(a.uiBrowse))
+	mux.HandleFunc("/ui/playurl", a.local(a.uiPlayURL))
+	mux.HandleFunc("/ui/download", a.local(a.uiDownload))
+	mux.HandleFunc("/ui/send", a.local(a.uiSend))
+	mux.HandleFunc("/ui/share/add", a.local(a.uiShareAdd))
+	mux.HandleFunc("/ui/share/remove", a.local(a.uiShareRemove))
 	mux.HandleFunc("/ui/state", a.local(a.uiState))
 	mux.HandleFunc("/ui/pair/start", a.local(a.uiPairStart))
 	mux.HandleFunc("/ui/pair/confirm", a.local(a.uiPairConfirm))
@@ -136,6 +154,11 @@ func (a *App) apiPairRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.pairMu.Lock()
+	if a.pend != nil && time.Now().Before(a.pend.Expires) && a.pend.PeerID != q.ID {
+		a.pairMu.Unlock()
+		writeJSON(w, 409, map[string]any{"ok": false, "error": "busy"}) // another pairing is in progress
+		return
+	}
 	a.pend = &pending{Code: newCode(), PeerID: q.ID, PeerName: q.Name, PeerType: q.Type, Expires: time.Now().Add(pairTTL)}
 	a.pairMu.Unlock()
 	writeJSON(w, 200, map[string]any{"ok": true})

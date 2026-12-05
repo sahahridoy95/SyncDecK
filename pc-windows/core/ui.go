@@ -63,6 +63,8 @@ func (a *App) uiState(w http.ResponseWriter, r *http.Request) {
 		"online":    devs,
 		"offline":   offline,
 		"speedCap":  a.Cfg.GetSpeedCap(),
+		"shares":    a.Cfg.ShareList(),
+		"transfers": a.Tr.List(),
 		"autostart": map[string]any{"supported": AutostartSupported(), "enabled": AutostartEnabled()},
 	}
 	if code, from, ok := a.PendingCode(); ok {
@@ -120,6 +122,7 @@ func (a *App) uiSpeed(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]any{"ok": false})
 		return
 	}
+	a.applyCap()
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
