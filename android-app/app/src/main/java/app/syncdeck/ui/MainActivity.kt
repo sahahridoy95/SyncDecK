@@ -53,6 +53,7 @@ class MainActivity : Activity() {
 
     private val tick = object : Runnable {
         override fun run() {
+            engine.touch()
             refresh()
             handler.postDelayed(this, 1000)
         }
@@ -82,6 +83,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        engine.touch()
+        SyncService.start(this)
         handler.post(tick)
     }
 
@@ -184,6 +187,15 @@ class MainActivity : Activity() {
         root.addView(text("Transfers", 13f, C.MUTED, true), lp(top = 20, bottom = 8))
         transfersBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(transfersBox)
+        val quit = text("Quit SyncDecK", 16f, Color.parseColor("#F87171"), true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(14))
+        }
+        clickable(quit) {
+            stopService(Intent(this, SyncService::class.java))
+            finishAndRemoveTask()
+        }
+        root.addView(quit, lp(top = 28))
     }
 
     private fun buildMobileTop(root: LinearLayout) { /* device pills are shown below the header */ }

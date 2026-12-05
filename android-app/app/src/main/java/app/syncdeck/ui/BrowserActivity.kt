@@ -63,6 +63,11 @@ class BrowserActivity : Activity() {
         load()
     }
 
+    override fun onResume() {
+        super.onResume()
+        engine.touch()
+    }
+
     private fun dev(): Device? = engine.discovery.find(devId)
 
     private fun load() {

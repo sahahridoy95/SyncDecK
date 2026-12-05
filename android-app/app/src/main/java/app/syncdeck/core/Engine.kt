@@ -31,6 +31,11 @@ class Engine private constructor(private val appCtx: Context) {
     val transfers = CopyOnWriteArrayList<Transfer>()
     private var nextId = 0
 
+    /** Last time something needed us (screen open, another device talking to us, a transfer). */
+    @Volatile var lastActive = System.currentTimeMillis()
+    fun touch() { lastActive = System.currentTimeMillis() }
+    fun isBusy() = transfers.any { it.status == "active" }
+
     /** Called when another device asks to pair, so the service can show the code even if the app is closed. */
     @Volatile var onPairShown: ((String, String) -> Unit)? = null
 
@@ -89,6 +94,7 @@ class Engine private constructor(private val appCtx: Context) {
     fun onPairRequest(b: JSONObject): Reply {
         val id = b.optString("id")
         if (id.isEmpty()) return reply(400, false, "bad request")
+        touch()
         val cur = pending
         if (cur != null && System.currentTimeMillis() < cur.expires && cur.peerId != id) {
             return reply(409, false, "busy") // another pairing is in progress
@@ -337,7 +343,9 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
             id = s.parms["pid"]
             tok = s.parms["tok"]
         }
-        return if (e.config.checkToken(id ?: "", tok ?: "")) id else null
+        val ok = e.config.checkToken(id ?: "", tok ?: "")
+        if (ok) e.touch()
+        return if (ok) id else null
     }
 
     override fun serve(session: IHTTPSession): Response {
@@ -425,7 +433,7 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
         }
         val whole = !partial
         val t = if (whole) e.newTransfer(f.name, e.config.peers()[peer]?.name ?: peer, "up", len) else null
-        val stream = ThrottledInputStream(input, e.limiter, { n -> if (t != null) t.done += n }) {
+        val stream = ThrottledInputStream(input, e.limiter, { n -> e.touch(); if (t != null) t.done += n }) {
             if (t != null) e.finish(t, if (t.done >= t.total) null else "stopped")
         }
         val ext = f.name.substringAfterLast('.', "").lowercase()

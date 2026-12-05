@@ -13,11 +13,13 @@ class Discovery(private val self: Self, private val httpPort: Int) {
     private val devices = ConcurrentHashMap<String, Device>()
     @Volatile private var socket: DatagramSocket? = null
     @Volatile private var running = false
+    @Volatile private var gen = 0
 
     fun start() {
         if (running) return
         running = true
-        Thread({ run() }, "syncdeck-discovery").start()
+        val g = ++gen
+        Thread({ run(g) }, "syncdeck-discovery").start()
     }
 
     fun stop() {
@@ -54,8 +56,8 @@ class Discovery(private val self: Self, private val httpPort: Int) {
         }
     }
 
-    private fun run() {
-        while (running) {
+    private fun run(g: Int) {
+        while (running && g == gen) {
             try {
                 val s = DatagramSocket(null)
                 s.reuseAddress = true
@@ -66,7 +68,7 @@ class Discovery(private val self: Self, private val httpPort: Int) {
                 listen(s)
             } catch (_: Exception) {
             }
-            if (running) Thread.sleep(2000) // Wi-Fi changed or socket failed: try again
+            if (running && g == gen) Thread.sleep(2000) // Wi-Fi changed or socket failed: try again
         }
     }
 

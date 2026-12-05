@@ -10,7 +10,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import app.syncdeck.R
 import app.syncdeck.ui.MainActivity
@@ -20,11 +22,29 @@ class SyncService : Service() {
     private var multicast: WifiManager.MulticastLock? = null
     private var wifi: WifiManager.WifiLock? = null
     private var cpu: PowerManager.WakeLock? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var idleWatching = false
+
+    /** Sleeps by itself when nothing needs it: no screen, no other device talking to us, no transfer. */
+    private val idleCheck = object : Runnable {
+        override fun run() {
+            val e = Engine.get(this@SyncService)
+            if (!e.isBusy() && System.currentTimeMillis() - e.lastActive > IDLE_MS) {
+                stopSelf()
+                return
+            }
+            handler.postDelayed(this, 60_000)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     @Suppress("DEPRECATION")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val n = buildNotification()
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -42,11 +62,17 @@ class SyncService : Service() {
         }
         val eng = Engine.get(this)
         eng.onPairShown = { code, name -> showPairNotification(code, name) }
+        eng.touch()
         eng.start()
+        if (!idleWatching) {
+            idleWatching = true
+            handler.postDelayed(idleCheck, 60_000)
+        }
         return START_STICKY
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(idleCheck)
         Engine.get(this).stop()
         multicast?.release(); wifi?.release(); cpu?.release()
         multicast = null; wifi = null; cpu = null
@@ -90,9 +116,14 @@ class SyncService : Service() {
         } else {
             Notification.Builder(this).setPriority(Notification.PRIORITY_LOW)
         }
+        val stop = PendingIntent.getService(
+            this, 3, Intent(this, SyncService::class.java).setAction(ACTION_STOP),
+            if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
+        )
+        b.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stop)
         return b.setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("SyncDecK is running")
-            .setContentText("Ready to sync on your Wi-Fi")
+            .setContentTitle("SyncDecK is ready")
+            .setContentText("Sleeps by itself after 15 min idle · tap Stop to close now")
             .setContentIntent(open)
             .setOngoing(true)
             .build()
@@ -101,6 +132,8 @@ class SyncService : Service() {
     companion object {
         private const val CHANNEL = "syncdeck_bg"
         private const val NOTIF_ID = 1
+        private const val ACTION_STOP = "app.syncdeck.STOP"
+        private const val IDLE_MS = 15 * 60 * 1000L
 
         fun start(ctx: Context) {
             val i = Intent(ctx, SyncService::class.java)

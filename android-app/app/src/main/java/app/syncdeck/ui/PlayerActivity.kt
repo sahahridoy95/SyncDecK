@@ -40,6 +40,7 @@ class PlayerActivity : Activity() {
     private val tick = object : Runnable {
         override fun run() {
             val p = player
+            app.syncdeck.core.Engine.get(this@PlayerActivity).touch()
             if (p != null) {
                 val dur = p.duration
                 if (dur > 0) {
