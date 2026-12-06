@@ -95,7 +95,7 @@ class BrowserActivity : Activity() {
         }
         r.addView(kit.text(label, 16f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (right.isNotEmpty()) r.addView(kit.text(right, 13f, Theme.MUTED))
-        kit.clickable(r, 14, onClick)
+        kit.clickable(r, 14, false, onClick)
         r.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { setMargins(0, kit.dp(4), 0, kit.dp(4)) }
         return r
