@@ -7,8 +7,24 @@ android {
     namespace = "app.syncdeck"
     compileSdk = 34
 
+    buildFeatures { buildConfig = true }
+
+    // Two apps from one code base: the phone app and the TV app (same look, different layout).
+    flavorDimensions += "device"
+    productFlavors {
+        create("mobile") {
+            dimension = "device"
+            applicationId = "app.syncdeck"
+            buildConfigField("boolean", "TV", "false")
+        }
+        create("tv") {
+            dimension = "device"
+            applicationId = "app.syncdeck.tv"
+            buildConfigField("boolean", "TV", "true")
+        }
+    }
+
     defaultConfig {
-        applicationId = "app.syncdeck"
         minSdk = 22
         targetSdk = 34
         versionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()

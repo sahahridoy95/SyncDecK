@@ -21,6 +21,7 @@ private class Pending(
 
 /** Owns discovery, the local HTTP server, and pairing. One per app process. */
 class Engine private constructor(private val appCtx: Context) {
+    val context: Context get() = appCtx
     val config = Config(appCtx)
     val self = Self(config.deviceId, config.deviceName, config.deviceType)
     val discovery = Discovery(self, Protocol.HTTP_PORT)
@@ -39,7 +40,10 @@ class Engine private constructor(private val appCtx: Context) {
     /** Called when another device asks to pair, so the service can show the code even if the app is closed. */
     @Volatile var onPairShown: ((String, String) -> Unit)? = null
 
-    init { applyCap() }
+    init {
+        applyCap()
+        discovery.mute = { !config.active() }
+    }
 
     fun applyCap() {
         limiter.setMBps(when (config.speedCap) { "10" -> 10; "25" -> 25; "unlimited" -> 0; else -> 20 })
@@ -92,6 +96,7 @@ class Engine private constructor(private val appCtx: Context) {
     /** Another device wants to pair: we create a code and show it on OUR screen. */
     @Synchronized
     fun onPairRequest(b: JSONObject): Reply {
+        if (!config.active()) return reply(503, false, "switched off")
         val id = b.optString("id")
         if (id.isEmpty()) return reply(400, false, "bad request")
         touch()
@@ -131,6 +136,7 @@ class Engine private constructor(private val appCtx: Context) {
 
     /** Trusted devices reconnect automatically with their saved token. */
     fun onPing(peerId: String?, token: String?): Reply =
+        if (!config.active()) reply(503, false, "switched off") else
         if (config.checkToken(peerId ?: "", token ?: "")) reply(200, true) else reply(401, false)
 
     /** (code, name of the device that asked) while a pairing is waiting. */
@@ -187,6 +193,47 @@ class Engine private constructor(private val appCtx: Context) {
         }
     } catch (_: Exception) {
         "Could not reach ${dev.name}"
+    }
+
+    // ---------- remote control (client side) ----------
+
+    /** Sends one remote action to a paired device. Call from a background thread. */
+    fun ctl(dev: Device, body: JSONObject): JSONObject {
+        val c = open(dev, "POST", "/api/ctl", emptyMap())
+        try {
+            c.readTimeout = 6000
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
+            val j = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+            if (code !in 200..299 && !j.has("error")) j.put("error", "device refused ($code)")
+            if (code !in 200..299) j.put("ok", false)
+            return j
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private var udpSock: java.net.DatagramSocket? = null
+
+    /** Fast small packets (trackpad, game pad) over UDP. */
+    @Synchronized
+    fun udp(dev: Device, kind: String, vararg f: Any) {
+        try {
+            val s = udpSock ?: java.net.DatagramSocket().also { udpSock = it }
+            val tok = config.peers()[dev.id]?.token ?: return
+            val msg = (listOf(self.id, tok, kind) + f.map { it.toString() }).joinToString("|").toByteArray()
+            s.send(java.net.DatagramPacket(msg, msg.size, java.net.InetAddress.getByName(dev.ip), Protocol.UDP_INPUT_PORT))
+        } catch (_: Exception) {
+        }
+    }
+
+    fun screenUrl(dev: Device): String {
+        val tok = config.peers()[dev.id]?.token ?: ""
+        return "http://${dev.ip}:${dev.port}/api/screen?pid=${enc(self.id)}&tok=${enc(tok)}"
     }
 
     // ---------- files, streaming, transfers ----------
@@ -321,6 +368,7 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
         404 -> Response.Status.NOT_FOUND
         409 -> Response.Status.CONFLICT
         411 -> Response.Status.LENGTH_REQUIRED
+        503 -> Response.Status.SERVICE_UNAVAILABLE
         else -> Response.Status.INTERNAL_ERROR
     }
 
@@ -357,7 +405,20 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
                 "/api/pair/request" -> return if (post) out(e.onPairRequest(body(session))) else err(400, "bad request")
                 "/api/pair/confirm" -> return if (post) out(e.onPairConfirm(body(session))) else err(400, "bad request")
                 "/api/ping" -> return out(e.onPing(session.headers["x-peer-id"], session.headers["x-token"]))
+                "/api/ctl" -> {
+                    if (!e.config.active()) return err(503, "switched off")
+                    authPeer(session) ?: return err(401, "not paired")
+                    val q = if (session.method == Method.POST) body(session) else JSONObject().put("a", session.parms["a"] ?: "")
+                    return out(Reply(200, Control.handle(e.context, q)))
+                }
+                "/api/screen" -> {
+                    if (!e.config.active()) return err(503, "switched off")
+                    authPeer(session) ?: return err(401, "not paired")
+                    if (!ScreenFeed.running) return err(404, "not sharing the screen")
+                    return newChunkedResponse(Response.Status.OK, "multipart/x-mixed-replace; boundary=frame", MjpegStream())
+                }
                 "/api/shares", "/api/list", "/api/file", "/api/upload" -> {
+                    if (!e.config.active()) return err(503, "switched off")
                     val peer = authPeer(session) ?: return err(401, "not paired")
                     return files(session, uri, peer)
                 }

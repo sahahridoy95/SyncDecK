@@ -14,6 +14,8 @@ class Discovery(private val self: Self, private val httpPort: Int) {
     @Volatile private var socket: DatagramSocket? = null
     @Volatile private var running = false
     @Volatile private var gen = 0
+    /** When this returns true we stop announcing (switched off / quiet hours). */
+    @Volatile var mute: (() -> Boolean)? = null
 
     fun start() {
         if (running) return
@@ -48,6 +50,7 @@ class Discovery(private val self: Self, private val httpPort: Int) {
     }
 
     private fun sendAll(s: DatagramSocket, data: ByteArray) {
+        if (mute?.invoke() == true) return
         for (addr in broadcastAddresses()) {
             try {
                 s.send(DatagramPacket(data, data.size, addr, Protocol.UDP_PORT))

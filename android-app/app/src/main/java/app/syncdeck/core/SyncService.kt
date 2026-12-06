@@ -29,7 +29,7 @@ class SyncService : Service() {
     private val idleCheck = object : Runnable {
         override fun run() {
             val e = Engine.get(this@SyncService)
-            if (!e.isBusy() && System.currentTimeMillis() - e.lastActive > IDLE_MS) {
+            if (!e.config.active() || (!e.isBusy() && System.currentTimeMillis() - e.lastActive > IDLE_MS)) {
                 stopSelf()
                 return
             }
@@ -136,6 +136,7 @@ class SyncService : Service() {
         private const val IDLE_MS = 15 * 60 * 1000L
 
         fun start(ctx: Context) {
+            if (!Engine.get(ctx).config.active()) return
             val i = Intent(ctx, SyncService::class.java)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }

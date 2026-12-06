@@ -44,6 +44,8 @@ type App struct {
 	stream  *http.Client // no overall timeout, for big files
 	Lim     *Limiter
 	Tr      *Transfers
+
+	inputConn net.PacketConn
 }
 
 func New(cfg *Config, udpPort, httpPort int) *App {
@@ -58,6 +60,7 @@ func New(cfg *Config, udpPort, httpPort int) *App {
 		Tr:      &Transfers{},
 	}
 	a.applyCap()
+	a.Disc.Mute = func() bool { return !a.Active() }
 	return a
 }
 
@@ -70,6 +73,7 @@ func (a *App) Start() error {
 	}
 	a.srv = &http.Server{Handler: a.Handler()}
 	go a.srv.Serve(ln)
+	_ = a.StartInputUDP() // trackpad / game pad; the app still works if the port is busy
 	if err := a.Disc.Start(); err != nil {
 		ln.Close()
 		return err
@@ -79,6 +83,9 @@ func (a *App) Start() error {
 
 func (a *App) Stop() {
 	a.Disc.Stop()
+	if a.inputConn != nil {
+		a.inputConn.Close()
+	}
 	if a.srv != nil {
 		a.srv.Close()
 	}
@@ -96,6 +103,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/list", a.authed(a.apiList))
 	mux.HandleFunc("/api/file", a.authed(a.apiFile))
 	mux.HandleFunc("/api/upload", a.authed(a.apiUpload))
+	mux.HandleFunc("/api/ctl", a.authed(a.apiCtl))
+	mux.HandleFunc("/api/screen", a.authed(a.apiScreen))
 	mux.HandleFunc("/ui/browse", a.local(a.uiBrowse))
 	mux.HandleFunc("/ui/playurl", a.local(a.uiPlayURL))
 	mux.HandleFunc("/ui/download", a.local(a.uiDownload))
@@ -105,6 +114,10 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/ui/state", a.local(a.uiState))
 	mux.HandleFunc("/ui/pair/start", a.local(a.uiPairStart))
 	mux.HandleFunc("/ui/pair/confirm", a.local(a.uiPairConfirm))
+	mux.HandleFunc("/ui/settings", a.local(a.uiSettings))
+	mux.HandleFunc("/ui/ctl", a.local(a.uiCtl))
+	mux.HandleFunc("/ui/screenurl", a.local(a.uiScreenURL))
+	mux.HandleFunc("/ui/update", a.local(a.uiUpdate))
 	mux.HandleFunc("/ui/speed", a.local(a.uiSpeed))
 	mux.HandleFunc("/ui/autostart", a.local(a.uiAutostart))
 	mux.HandleFunc("/", a.index)
@@ -149,6 +162,10 @@ func newCode() string {
 // Another device asks to pair: we create a code and show it on OUR screen.
 func (a *App) apiPairRequest(w http.ResponseWriter, r *http.Request) {
 	var q pairReq
+	if !a.Active() {
+		writeJSON(w, 503, map[string]any{"ok": false, "error": "switched off"})
+		return
+	}
 	if r.Method != http.MethodPost || readJSON(r, &q) != nil || q.ID == "" {
 		writeJSON(w, 400, map[string]any{"ok": false, "error": "bad request"})
 		return

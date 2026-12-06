@@ -66,7 +66,7 @@ class PlayerActivity : Activity() {
         surface = SurfaceView(this)
         container.addView(surface, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
 
-        val kit = Kit(this, 1f)
+        val kit = Kit.of(this)
         overlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xAA000000.toInt())

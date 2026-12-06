@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
@@ -132,5 +133,51 @@ func TestFilesRangeAndSafety(t *testing.T) {
 	ur, err := http.DefaultClient.Do(up)
 	if err != nil || ur.StatusCode != 200 {
 		t.Fatalf("upload failed %v %v", err, ur)
+	}
+}
+
+func TestQuietWindow(t *testing.T) {
+	at := func(h, m int) time.Time { return time.Date(2026, 1, 1, h, m, 0, 0, time.Local) }
+	if !inWindow(at(23, 30), "23:00", "07:00") || !inWindow(at(3, 0), "23:00", "07:00") {
+		t.Fatal("night should be inside")
+	}
+	if inWindow(at(12, 0), "23:00", "07:00") || inWindow(at(7, 0), "23:00", "07:00") {
+		t.Fatal("day should be outside")
+	}
+	if inWindow(at(12, 0), "bad", "07:00") {
+		t.Fatal("bad times must not block")
+	}
+}
+
+func TestCtlNeedsPairingAndWorks(t *testing.T) {
+	app, srv, _ := mk(t, "C")
+	r, _ := http.Post(srv.URL+"/api/ctl", "application/json", strings.NewReader(`{"a":"state"}`))
+	if r.StatusCode != 401 {
+		t.Fatalf("want 401 got %d", r.StatusCode)
+	}
+	_ = app.Cfg.AddPeer(Peer{ID: "p1", Name: "x", Type: "phone", Token: "tok"})
+	req, _ := http.NewRequest("POST", srv.URL+"/api/ctl", strings.NewReader(`{"a":"clip.set","s":"hello"}`))
+	req.Header.Set("X-Peer-Id", "p1")
+	req.Header.Set("X-Token", "tok")
+	r, _ = http.DefaultClient.Do(req)
+	if r.StatusCode != 200 {
+		t.Fatalf("clip.set %d", r.StatusCode)
+	}
+	req, _ = http.NewRequest("POST", srv.URL+"/api/ctl", strings.NewReader(`{"a":"clip.get"}`))
+	req.Header.Set("X-Peer-Id", "p1")
+	req.Header.Set("X-Token", "tok")
+	r, _ = http.DefaultClient.Do(req)
+	var out map[string]any
+	_ = json.NewDecoder(r.Body).Decode(&out)
+	if out["text"] != "hello" {
+		t.Fatalf("clip %v", out)
+	}
+	_ = app.Cfg.Update(func(c *Config) { c.Paused = true })
+	req, _ = http.NewRequest("POST", srv.URL+"/api/ctl", strings.NewReader(`{"a":"state"}`))
+	req.Header.Set("X-Peer-Id", "p1")
+	req.Header.Set("X-Token", "tok")
+	r, _ = http.DefaultClient.Do(req)
+	if r.StatusCode != 503 {
+		t.Fatalf("paused want 503 got %d", r.StatusCode)
 	}
 }

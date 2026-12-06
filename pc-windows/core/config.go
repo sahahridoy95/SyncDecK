@@ -28,6 +28,24 @@ type Config struct {
 	SpeedCap string `json:"speedCap"`
 	// Shares are the folders this PC offers to paired devices.
 	Shares []string `json:"shares"`
+	// Look and behaviour.
+	Mode   string `json:"mode"`   // "auto" | "dark" | "light"
+	Accent string `json:"accent"` // "cyan" | "green" | "violet" | "orange" | "blue"
+	// Manual off switch and a daily quiet window (SchedOn).
+	Paused    bool   `json:"paused"`
+	SchedOn   bool   `json:"schedOn"`
+	SchedFrom string `json:"schedFrom"` // "23:00"
+	SchedTo   string `json:"schedTo"`   // "07:00"
+	// Game pad: logical button -> key name.
+	PadKeys map[string]string `json:"padKeys"`
+}
+
+// Update changes settings under the lock and saves.
+func (c *Config) Update(f func(c *Config)) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	f(c)
+	return c.saveLocked()
 }
 
 func randHex(n int) string {
@@ -56,7 +74,7 @@ func configPath() string {
 func LoadConfig() (*Config, error) { return LoadConfigFrom(configPath()) }
 
 func LoadConfigFrom(path string) (*Config, error) {
-	c := &Config{path: path, Peers: map[string]Peer{}, SpeedCap: "auto"}
+	c := &Config{path: path, Peers: map[string]Peer{}, SpeedCap: "auto", Mode: "auto", Accent: "cyan", SchedFrom: "23:00", SchedTo: "07:00"}
 	if data, err := os.ReadFile(path); err == nil {
 		_ = json.Unmarshal(data, c)
 		if c.Peers == nil {

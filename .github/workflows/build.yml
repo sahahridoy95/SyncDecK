@@ -34,15 +34,19 @@ jobs:
           echo "APP_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       - name: Restore signing key
         run: base64 -d android-app/signing/syncdeck.jks.b64 > android-app/app/syncdeck.jks
-      - name: Build APK (phone + TV)
+      - name: Build APKs (phone + TV)
         working-directory: android-app
-        run: gradle assembleRelease --no-daemon --stacktrace
-      - name: Collect APK
-        run: cp android-app/app/build/outputs/apk/release/app-release.apk SyncDecK-android.apk
+        run: gradle assembleMobileRelease assembleTvRelease --no-daemon --stacktrace
+      - name: Collect APKs
+        run: |
+          cp android-app/app/build/outputs/apk/mobile/release/app-mobile-release.apk SyncDecK-phone.apk
+          cp android-app/app/build/outputs/apk/tv/release/app-tv-release.apk SyncDecK-tv.apk
       - uses: actions/upload-artifact@v4
         with:
           name: SyncDecK-android
-          path: SyncDecK-android.apk
+          path: |
+            SyncDecK-phone.apk
+            SyncDecK-tv.apk
 
   windows:
     runs-on: windows-latest
@@ -58,10 +62,14 @@ jobs:
           cache: false
       - run: go mod tidy
       - name: Embed icon in exe
-        run: go run github.com/akavel/rsrc@v0.10.2 -ico icon.ico -o rsrc_windows_amd64.syso
+        run: go run github.com/akavel/rsrc@v0.10.2 -ico core/icon.ico -o rsrc_windows_amd64.syso
       - run: go test ./...
       - name: Build SyncDecK.exe
-        run: go build -ldflags "-H=windowsgui -s -w" -o SyncDecK.exe .
+        run: |
+          T="${{ inputs.tag }}"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then T="$GITHUB_REF_NAME"; fi
+          if [[ -n "$T" ]]; then V="${T#v}"; else V="0.0.${GITHUB_RUN_NUMBER}-dev"; fi
+          go build -ldflags "-H=windowsgui -s -w -X syncdeck/core.Version=$V" -o SyncDecK.exe .
       - uses: actions/upload-artifact@v4
         with:
           name: SyncDecK-windows
@@ -80,6 +88,7 @@ jobs:
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           files: |
-            dist/SyncDecK-android.apk
+            dist/SyncDecK-phone.apk
+            dist/SyncDecK-tv.apk
             dist/SyncDecK.exe
           generate_release_notes: true

@@ -1,98 +1,180 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en" data-mode="dark" data-accent="cyan"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SyncDecK</title>
 <style>
-:root{--bg:#0B0D11;--card:#12151B;--line:#1E232C;--tx:#E6E9EF;--mu:#8A93A3;--b:#3B82F6;--c:#22D3EE;--l:#A3E635;--g:#22C55E}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 "Segoe UI",system-ui,sans-serif}
-header{display:flex;align-items:center;gap:12px;padding:18px 24px;border-bottom:1px solid var(--line)}
-header h1{font-size:20px;margin:0;letter-spacing:.3px}header small{color:var(--mu);margin-left:auto}
-main{display:grid;grid-template-columns:2fr 1fr;gap:16px;padding:20px 24px;max-width:1100px;margin:auto}
-@media(max-width:800px){main{grid-template-columns:1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
-.card h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--mu);margin:0 0 12px}
+:root{--bg:#0B0D11;--side:#0F1217;--card:#14181F;--card2:#1A1F28;--line:#242A35;--tx:#E8EBF1;--mu:#8B94A5;--ac:#22D3EE;--on:#04202A;--ok:#A3E635;--bad:#F87171}
+[data-mode=light]{--bg:#F3F5F9;--side:#FFFFFF;--card:#FFFFFF;--card2:#EEF1F6;--line:#DCE1EA;--tx:#141821;--mu:#5C667A;--on:#FFFFFF}
+[data-accent=green]{--ac:#22C55E}[data-accent=violet]{--ac:#8B5CF6}[data-accent=orange]{--ac:#F59E0B}[data-accent=blue]{--ac:#3B82F6}
+[data-mode=light][data-accent=cyan]{--ac:#0891B2}[data-mode=light][data-accent=green]{--ac:#15803D}[data-mode=light][data-accent=orange]{--ac:#B45309}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;min-height:100vh}
+aside{width:220px;background:var(--side);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;font-size:19px;font-weight:600}
+nav a{display:block;padding:10px 12px;border-radius:10px;color:var(--mu);cursor:pointer;font-weight:500}
+nav a:hover{background:var(--card2);color:var(--tx)}nav a.on{background:var(--ac);color:var(--on)}
+.side-foot{margin-top:auto;padding:8px;color:var(--mu);font-size:12px}
+.dotl{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}.dotl.off{background:var(--bad)}
+main{flex:1;padding:24px 28px;max-width:1000px}
+h1{font-size:22px;margin:0 0 16px}h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--mu);margin:0 0 12px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--g)}.dot.off{background:#444b57}
-.row .n{flex:1}.row .n span{display:block;color:var(--mu);font-size:12px}
-button{background:linear-gradient(90deg,var(--b),var(--c));color:#041018;border:0;border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer}
-button.alt{background:linear-gradient(90deg,var(--l),var(--g))}button.ghost{background:#1b2029;color:var(--tx)}
-.tag{font-size:12px;color:var(--g)}
-.empty{color:var(--mu);padding:8px 0}
-.banner{grid-column:1/-1;background:#0f1a24;border:1px solid #1f4a63;border-radius:16px;padding:16px 20px;display:none;text-align:center}
-.banner b{display:block;font-size:34px;letter-spacing:8px;margin-top:6px;background:linear-gradient(90deg,var(--b),var(--c));-webkit-background-clip:text;color:transparent}
-select,input{background:#0d1015;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:15px}
-.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center}
-.modal>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;width:320px;text-align:center}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok)}.dot.off{background:#566}
+.n{flex:1}.n span{display:block;color:var(--mu);font-size:12px}
+button{background:var(--ac);color:var(--on);border:0;border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer;font-size:14px}
+button:hover{filter:brightness(1.08)}button.ghost{background:var(--card2);color:var(--tx);border:1px solid var(--line)}
+button.sm{padding:5px 10px;font-size:13px}
+.pad{padding:14px 10px;background:var(--card2);color:var(--tx);border:1px solid var(--line);font-size:15px}
+.pad:hover{border-color:var(--ac)}
+select,input[type=text],input[type=time]{background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
+.sw{position:relative;width:46px;height:26px;background:var(--line);border-radius:13px;cursor:pointer;flex:none}
+.sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.sw.on{background:var(--ac)}.sw.on i{left:23px}
+.chip{padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card2);cursor:pointer;font-weight:500}
+.chip.on{background:var(--ac);color:var(--on);border-color:var(--ac)}
+.sw-c{width:30px;height:30px;border-radius:50%;cursor:pointer;border:3px solid transparent}.sw-c.on{border-color:var(--tx)}
+.tag{font-size:12px;color:var(--ok)}.empty{color:var(--mu);padding:6px 0}.err{color:var(--bad);min-height:20px;font-size:13px}
+.banner{background:var(--card2);border:2px solid var(--ac);border-radius:14px;padding:16px;text-align:center;margin-bottom:16px;display:none}
+.banner b{display:block;font-size:36px;letter-spacing:8px;color:var(--ac);margin-top:4px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:5}
+.modal>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;width:340px;text-align:center}
+.modal.wide>div{width:600px;max-width:94vw;text-align:left}
 .modal input{width:100%;text-align:center;font-size:26px;letter-spacing:8px;margin:12px 0}
-.bar{height:5px;background:#0d1015;border-radius:3px;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--b),var(--c))}.bar.done i{background:linear-gradient(90deg,var(--l),var(--g))}
-.list{max-height:340px;overflow:auto;text-align:left;margin:10px 0}.item{display:flex;gap:10px;align-items:center;padding:8px 6px;border-top:1px solid var(--line);cursor:pointer}.item:hover{background:#171b23}.item .sz{margin-left:auto;color:var(--mu);font-size:12px}
-.modal.wide>div{width:560px;max-width:94vw}.small{padding:5px 10px;font-size:13px}.err{color:#f87171;min-height:20px;font-size:13px}
+.bar{height:5px;background:var(--card2);border-radius:3px;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;background:var(--ac)}.bar.done i{background:var(--ok)}
+.list{max-height:340px;overflow:auto;margin:10px 0}.item{display:flex;gap:10px;align-items:center;padding:8px 6px;border-top:1px solid var(--line);cursor:pointer}.item:hover{background:var(--card2)}.item .sz{margin-left:auto;color:var(--mu);font-size:12px}
+.screen{width:100%;border-radius:12px;border:1px solid var(--line);background:#000;min-height:200px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;align-items:center}
+.lbl{color:var(--mu);font-size:13px}.lg{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;max-height:260px;overflow:auto;margin-bottom:10px}
+@media(max-width:760px){aside{display:none}main{padding:16px}}
 </style></head><body>
-<header>
-<svg width="34" height="34" viewBox="0 0 100 100"><defs><linearGradient id="a"><stop offset="0" stop-color="#3B82F6"/><stop offset="1" stop-color="#22D3EE"/></linearGradient><linearGradient id="b"><stop offset="0" stop-color="#A3E635"/><stop offset="1" stop-color="#22C55E"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="#0B0D11"/><rect x="14" y="14" width="72" height="72" rx="18" fill="#12141A" stroke="#2A2F3A" stroke-width="3"/><g fill="none" stroke-width="7" stroke-linecap="round"><path d="M65 29.5A16 16 0 1 0 50 51" stroke="url(#a)"/><path d="M50 49A16 16 0 1 1 35 70.5" stroke="url(#b)"/></g><polygon points="69.7,27.8 67.4,36.1 60.3,31.2" fill="#22D3EE"/><polygon points="30.3,72.2 32.6,63.9 39.7,68.8" fill="#22C55E"/></svg>
-<h1>SyncDecK</h1><small id="me"></small></header>
+<aside>
+<div class="brand"><svg width="32" height="32" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0B0D11"/><line x1="50" y1="28" x2="28" y2="68" stroke="#3b4252" stroke-width="4"/><line x1="50" y1="28" x2="72" y2="68" stroke="#3b4252" stroke-width="4"/><line x1="28" y1="68" x2="72" y2="68" stroke="#3b4252" stroke-width="4"/><circle cx="50" cy="28" r="10" fill="#22D3EE"/><circle cx="28" cy="68" r="10" fill="#A3E635"/><circle cx="72" cy="68" r="10" fill="#3B82F6"/></svg>SyncDecK</div>
+<nav id="nav"></nav>
+<div class="side-foot"><span class="dotl" id="stDot"></span><span id="stTxt"></span><br><span id="me"></span></div>
+</aside>
 <main>
 <div class="banner" id="banner">Another device wants to pair. Type this code on it:<b id="code"></b></div>
-<section class="card"><h2>Devices on this Wi-Fi</h2><div id="devs"></div></section>
-<div style="display:grid;gap:16px;align-content:start">
-<section class="card"><h2>Transfers</h2><div id="trs"><div class="empty">No transfers yet.</div></div>
-<div style="margin-top:8px">Speed limit <select id="cap"><option value="auto">Safe / Auto</option><option value="10">10 MB/s</option><option value="25">25 MB/s</option><option value="unlimited">Unlimited</option></select></div></section>
-<section class="card"><h2>Shared folders</h2><div id="shares"></div><div style="margin-top:8px"><button class="alt small" id="addShare">Add folder</button></div></section>
-<section class="card"><h2>Controller &amp; apps</h2><div class="empty">Virtual controller: not set up yet (coming in a later update).</div></section>
-<section class="card" id="autoCard" style="display:none"><h2>Windows</h2><label><input type="checkbox" id="auto"> Start with Windows</label></section>
-</div></main>
+<div id="page"></div>
+</main>
 <div class="modal" id="modal"><div><div id="mt"></div><input id="pin" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="000000"><div class="err" id="err"></div>
 <button id="ok">Pair</button> <button class="ghost" id="cancel">Cancel</button></div></div>
 <div class="modal wide" id="bm"><div><div id="bt" style="font-weight:600"></div><div class="list" id="bl"></div><div class="err" id="be"></div><button class="ghost" id="bc">Close</button></div></div>
 <script>
-const T="__UI_TOKEN__";let cur=null,busy=false;
-const H={"X-UI-Token":T,"Content-Type":"application/json"};
-const $=id=>document.getElementById(id);
-const icon={pc:"🖥️",phone:"📱",tv:"📺"};
+const T="__UI_TOKEN__";const H={"X-UI-Token":T,"Content-Type":"application/json"};
+const $=id=>document.getElementById(id);let S=null,cur=null,page="home",remoteId=null,screenId=null,busy=false,lastKey="";
+const icon={pc:"PC",phone:"Phone",tv:"TV"};
+const pages=[["home","Devices"],["remote","Remote"],["screen","Screen"],["pad","Game keys"],["settings","Settings"],["about","About"]];
 async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:H,body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
-function row(d,online){const e=document.createElement("div");e.className="row";
-e.innerHTML='<span class="dot'+(online?'':' off')+'"></span><div class="n"></div>';
-const n=e.querySelector(".n");n.textContent=(icon[d.type]||"")+" "+d.name;const s=document.createElement("span");s.textContent=online?(d.ip||""):"offline";n.appendChild(s);
-if(d.paired){const t=document.createElement("span");t.className="tag";t.textContent=online?"Connected":"Paired";e.appendChild(t);
-if(online){const f=document.createElement("button");f.className="small";f.textContent="Files";f.onclick=()=>openBrowse(d,"","");e.appendChild(f);
-const g=document.createElement("button");g.className="small alt";g.textContent="Send";g.onclick=async()=>{const r=await api("/ui/send",{id:d.id});if(!r.ok)alert(r.j.error||"Failed")};e.appendChild(g)}}
-else if(online){const b=document.createElement("button");b.textContent="Pair";b.onclick=()=>startPair(d);e.appendChild(b)}
+function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
+function btn(t,fn,c){const b=el("button",c||"",t);b.onclick=fn;return b}
+function applyTheme(){if(!S)return;const m=S.settings.mode;const dark=m=="dark"||(m=="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.mode=dark?"dark":"light";document.documentElement.dataset.accent=S.settings.accent}
+function go(k){page=k;lastKey="";buildNav();render()}
+function buildNav(){const n=$("nav");n.innerHTML="";pages.forEach(([k,t])=>{const a=el("a",k==page?"on":"",t);a.onclick=()=>go(k);n.appendChild(a)})}
+const paired=()=>(S.online||[]).filter(d=>d.paired);
+
+function devRow(d,online){const e=el("div","row");e.appendChild(el("span","dot"+(online?"":" off")));
+const n=el("div","n",d.name+"  ("+(icon[d.type]||d.type)+")");n.appendChild(el("span","",online?(d.ip||""):"offline"));e.appendChild(n);
+if(d.paired){e.appendChild(el("span","tag",online?"Connected":"Paired"));
+if(online){e.appendChild(btn("Files",()=>openBrowse(d,"",""),"sm"));
+e.appendChild(btn("Send",async()=>{const r=await api("/ui/send",{id:d.id});if(!r.ok)alert(r.j.error||"Failed")},"sm ghost"));
+e.appendChild(btn("Remote",()=>{remoteId=d.id;go("remote")},"sm ghost"));
+e.appendChild(btn("Screen",()=>{screenId=d.id;go("screen")},"sm ghost"))}}
+else if(online)e.appendChild(btn("Pair",()=>startPair(d)));
 return e}
 async function startPair(d){const r=await api("/ui/pair/start",{id:d.id});if(!r.ok){alert(r.j.error||"Could not reach the device");return}
 cur=d;$("mt").textContent="Type the 6-digit code shown on "+d.name;$("pin").value="";$("err").textContent="";$("modal").style.display="flex";$("pin").focus()}
 $("cancel").onclick=()=>{$("modal").style.display="none";cur=null};
-$("ok").onclick=async()=>{if(!cur)return;const r=await api("/ui/pair/confirm",{id:cur.id,code:$("pin").value.trim()});
-if(r.ok){$("modal").style.display="none";cur=null}else $("err").textContent=r.j.error||"Failed"};
-$("cap").onchange=()=>api("/ui/speed",{cap:$("cap").value});
-$("auto").onchange=()=>api("/ui/autostart",{on:$("auto").checked});
-async function tick(){if(busy)return;busy=true;try{const r=await api("/ui/state");if(!r.ok)return;const s=r.j;
-$("me").textContent=s.self.name;const box=$("devs");box.innerHTML="";
-(s.online||[]).forEach(d=>box.appendChild(row(d,true)));(s.offline||[]).forEach(d=>box.appendChild(row(d,false)));
-if(!box.children.length)box.innerHTML='<div class="empty">Looking for devices… open SyncDecK on another device on this Wi-Fi.</div>';
-if(document.activeElement!==$("cap"))$("cap").value=s.speedCap;
-$("autoCard").style.display=s.autostart.supported?"block":"none";$("auto").checked=s.autostart.enabled;
-renderExtra(s);$("banner").style.display=s.pending?"block":"none";if(s.pending)$("code").textContent=s.pending.code.replace(/(\d{3})(\d{3})/,"$1 $2")}finally{busy=false}}
+$("ok").onclick=async()=>{if(!cur)return;const r=await api("/ui/pair/confirm",{id:cur.id,code:$("pin").value.trim()});if(r.ok){$("modal").style.display="none";cur=null}else $("err").textContent=r.j.error||"Failed"};
 
 const fmt=n=>n>1e9?(n/1e9).toFixed(1)+" GB":n>1e6?(n/1e6).toFixed(1)+" MB":n>1e3?Math.round(n/1e3)+" KB":n+" B";
 const media=/\.(mp4|mkv|webm|mov|m4v|avi|mp3|m4a|aac|flac|wav|ogg|opus)$/i;
-let bdev=null;
 $("bc").onclick=()=>$("bm").style.display="none";
-async function openBrowse(d,share,path){bdev=d;$("be").textContent="";const r=await api("/ui/browse?id="+d.id+"&share="+encodeURIComponent(share)+"&path="+encodeURIComponent(path));
-if(!r.ok){alert(r.j.error||"Could not open");return}$("bm").style.display="flex";
-$("bt").textContent=d.name+(share?"  /  "+path:"");const L=$("bl");L.innerHTML="";
-const add=(txt,sz,fn)=>{const e=document.createElement("div");e.className="item";const a=document.createElement("span");a.textContent=txt;e.appendChild(a);if(sz){const z=document.createElement("span");z.className="sz";z.textContent=sz;e.appendChild(z)}e.onclick=fn;L.appendChild(e);return e};
-if(!share){(r.j.shares||[]).forEach(s=>add("📁 "+s.name,"",()=>openBrowse(d,s.id,"")));if(!(r.j.shares||[]).length)L.innerHTML='<div class="empty">This device is not sharing any folder yet.</div>';return}
-if(path)add("⬆️  Back","",()=>{const p=path.split("/").filter(Boolean);p.pop();openBrowse(d,share,p.join("/"))});
+async function openBrowse(d,share,path){$("be").textContent="";const r=await api("/ui/browse?id="+d.id+"&share="+encodeURIComponent(share)+"&path="+encodeURIComponent(path));
+if(!r.ok){alert(r.j.error||"Could not open");return}$("bm").style.display="flex";$("bt").textContent=d.name+(share?"  /  "+path:"");const L=$("bl");L.innerHTML="";
+const add=(txt,sz,fn)=>{const e=el("div","item");e.appendChild(el("span","",txt));if(sz)e.appendChild(el("span","sz",sz));e.onclick=fn;L.appendChild(e);return e};
+if(!share){(r.j.shares||[]).forEach(s=>add("[Folder] "+s.name,"",()=>openBrowse(d,s.id,"")));if(!(r.j.shares||[]).length)L.innerHTML='<div class="empty">This device is not sharing any folder yet.</div>';return}
+if(path)add("Back","",()=>{const p=path.split("/").filter(Boolean);p.pop();openBrowse(d,share,p.join("/"))});
 (r.j.entries||[]).forEach(en=>{const rel=(path?path+"/":"")+en.name;
-if(en.dir)add("📁 "+en.name,"",()=>openBrowse(d,share,rel));
-else{const row=add("📄 "+en.name,fmt(en.size),null);row.onclick=null;
-const bs=document.createElement("span");bs.style.cssText="display:flex;gap:6px;margin-left:10px";
-if(media.test(en.name)){const p=document.createElement("button");p.className="small";p.textContent="Play";p.onclick=async()=>{const u=await api("/ui/playurl?id="+d.id+"&share="+encodeURIComponent(share)+"&path="+encodeURIComponent(rel));if(u.ok)window.open(u.j.url,"_blank")};bs.appendChild(p)}
-const dl=document.createElement("button");dl.className="small alt";dl.textContent="Download";dl.onclick=async()=>{const x=await api("/ui/download",{id:d.id,share,path:rel});$("be").textContent=x.ok?"Started — see Transfers":(x.j.error||"Failed")};bs.appendChild(dl);row.appendChild(bs)}})}
-$("addShare").onclick=async()=>{const r=await api("/ui/share/add",{});if(!r.ok)alert(r.j.error||"Failed")};
-function renderExtra(s){const sh=$("shares");sh.innerHTML="";(s.shares||[]).forEach(x=>{const e=document.createElement("div");e.className="row";const n=document.createElement("div");n.className="n";n.textContent="📁 "+x.name;const sp=document.createElement("span");sp.textContent=x.path;n.appendChild(sp);e.appendChild(n);const b=document.createElement("button");b.className="ghost small";b.textContent="Remove";b.onclick=()=>api("/ui/share/remove",{id:x.id});e.appendChild(b);sh.appendChild(e)});
-if(!(s.shares||[]).length)sh.innerHTML='<div class="empty">Nothing shared yet.</div>';
-const t=$("trs");t.innerHTML="";(s.transfers||[]).forEach(x=>{const e=document.createElement("div");e.style.padding="6px 0";const pc=x.total>0?Math.min(100,x.done*100/x.total):(x.status=="done"?100:0);
-e.innerHTML='<div></div><div class="bar'+(x.status=="done"?" done":"")+'"><i style="width:'+pc+'%"></i></div>';e.firstChild.textContent=(x.dir=="down"?"⬇ ":"⬆ ")+x.name+" · "+x.peer+" · "+(x.status=="error"?"failed: "+x.err:x.status=="done"?"done":fmt(x.done)+(x.total>0?" / "+fmt(x.total):""));t.appendChild(e)});
-if(!(s.transfers||[]).length)t.innerHTML='<div class="empty">No transfers yet.</div>'}
-setInterval(tick,1000);tick();
+if(en.dir)add("[Folder] "+en.name,"",()=>openBrowse(d,share,rel));
+else{const row=add(en.name,fmt(en.size),null);const bs=el("span");bs.style.cssText="display:flex;gap:6px;margin-left:10px";
+if(media.test(en.name))bs.appendChild(btn("Play",async()=>{const u=await api("/ui/playurl?id="+d.id+"&share="+encodeURIComponent(share)+"&path="+encodeURIComponent(rel));if(u.ok)window.open(u.j.url,"_blank")},"sm"));
+bs.appendChild(btn("Download",async()=>{const x=await api("/ui/download",{id:d.id,share,path:rel});$("be").textContent=x.ok?"Started. See Devices page, Transfers.":(x.j.error||"Failed")},"sm ghost"));row.appendChild(bs)}})}
+
+function renderHome(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Devices on this Wi-Fi"));
+const c=el("div","card");(S.online||[]).forEach(d=>c.appendChild(devRow(d,true)));(S.offline||[]).forEach(d=>c.appendChild(devRow(d,false)));
+if(!c.children.length)c.appendChild(el("div","empty","Looking for devices. Open SyncDecK on another device on this Wi-Fi."));p.appendChild(c);
+const t=el("div","card");t.appendChild(el("h2","","Transfers"));
+(S.transfers||[]).forEach(x=>{const e=el("div");e.style.padding="6px 0";const pc=x.total>0?Math.min(100,x.done*100/x.total):(x.status=="done"?100:0);
+e.appendChild(el("div","",(x.dir=="down"?"Down  ":"Up  ")+x.name+"  -  "+x.peer+"  -  "+(x.status=="error"?"failed: "+x.err:x.status=="done"?"done":fmt(x.done)+(x.total>0?" / "+fmt(x.total):""))));
+const b=el("div","bar"+(x.status=="done"?" done":""));const i=el("i");i.style.width=pc+"%";b.appendChild(i);e.appendChild(b);t.appendChild(e)});
+if(!(S.transfers||[]).length)t.appendChild(el("div","empty","No transfers yet."));p.appendChild(t);
+const f=el("div","card");f.appendChild(el("h2","","Folders this PC shares"));
+(S.shares||[]).forEach(x=>{const e=el("div","row");const n=el("div","n",x.name);n.appendChild(el("span","",x.path));e.appendChild(n);e.appendChild(btn("Remove",()=>api("/ui/share/remove",{id:x.id}),"ghost sm"));f.appendChild(e)});
+if(!(S.shares||[]).length)f.appendChild(el("div","empty","Nothing shared yet."));
+f.appendChild(btn("Add folder",async()=>{const r=await api("/ui/share/add",{});if(!r.ok)alert(r.j.error||"Failed")},"sm"));p.appendChild(f)}
+
+async function ctl(o){const r=await api("/ui/ctl",Object.assign({id:remoteId},o));const j=r.j||{};$("rerr").textContent=(!r.ok||j.ok===false)?(j.error||"That device cannot do this"):"";return j}
+function devPicker(cb,sel){const s=el("select");paired().forEach(x=>{const o=el("option","",x.name);o.value=x.id;s.appendChild(o)});if(sel)s.value=sel;s.onchange=()=>cb(s.value);return s}
+function renderRemote(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Remote control"));const d=paired();
+if(!d.length){p.appendChild(el("div","card empty","Pair with a device first (Devices page)."));return}
+if(!remoteId||!d.find(x=>x.id==remoteId))remoteId=d[0].id;
+const top=el("div","lg");top.style.marginBottom="14px";top.appendChild(devPicker(v=>{remoteId=v},remoteId));const er=el("span","err");er.id="rerr";top.appendChild(er);p.appendChild(top);
+const g=(title,items)=>{const c=el("div","card");c.appendChild(el("h2","",title));const gr=el("div","grid");items.forEach(([t,fn])=>gr.appendChild(btn(t,fn,"pad")));c.appendChild(gr);p.appendChild(c)};
+g("Media",[["Previous",()=>ctl({a:"media",k:"prev"})],["Play / Pause",()=>ctl({a:"media",k:"playpause"})],["Next",()=>ctl({a:"media",k:"next"})]]);
+g("Volume",[["Volume -",()=>ctl({a:"vol",d:-2})],["Mute",()=>ctl({a:"vol",d:0})],["Volume +",()=>ctl({a:"vol",d:2})]]);
+g("Brightness",[["Dimmer",()=>ctl({a:"bright",d:-10})],["Brighter",()=>ctl({a:"bright",d:10})]]);
+g("Navigate",[["Up",()=>ctl({a:"key",k:"up"})],["Down",()=>ctl({a:"key",k:"down"})],["Left",()=>ctl({a:"key",k:"left"})],["Right",()=>ctl({a:"key",k:"right"})],["OK",()=>ctl({a:"key",k:"enter"})],["Back",()=>ctl({a:"key",k:"back"})],["Home",()=>ctl({a:"key",k:"home"})]]);
+g("Power",[["Lock",()=>ctl({a:"power",k:"lock"})],["Sleep",()=>ctl({a:"power",k:"sleep"})],["Screen off",()=>ctl({a:"power",k:"screenoff"})]]);
+const tc=el("div","card");tc.appendChild(el("h2","","Type text or share clipboard"));const ti=el("input");ti.type="text";ti.style.width="100%";ti.placeholder="Type here";tc.appendChild(ti);
+const rw=el("div","lg");rw.style.marginTop="10px";rw.appendChild(btn("Type on device",()=>{ctl({a:"text",s:ti.value})}));
+rw.appendChild(btn("Send as clipboard",()=>ctl({a:"clip.set",s:ti.value}),"ghost"));
+rw.appendChild(btn("Get their clipboard",async()=>{const j=await ctl({a:"clip.get"});if(j&&j.text!=null)ti.value=j.text},"ghost"));tc.appendChild(rw);p.appendChild(tc);
+const ac=el("div","card");ac.appendChild(el("h2","","Apps on that device"));const al=el("div","apps");ac.appendChild(al);
+ac.appendChild(btn("Load app list",async()=>{al.innerHTML="";const j=await ctl({a:"apps"});(j.apps||[]).forEach(x=>al.appendChild(btn(x.name,()=>ctl({a:"launch",id:x.id}),"ghost sm")));if(!(j.apps||[]).length)al.textContent="No app list from this device."},"sm"));p.appendChild(ac)}
+
+function renderScreen(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Screen share"));const d=paired();
+if(!d.length){p.appendChild(el("div","card empty","Pair with a device first."));return}
+if(!screenId||!d.find(x=>x.id==screenId))screenId=d[0].id;
+const top=el("div","lg");top.appendChild(devPicker(v=>{screenId=v},screenId));
+const img=el("img","screen");img.alt="";
+top.appendChild(btn("Watch screen",async()=>{const r=await api("/ui/screenurl?id="+screenId);if(r.ok)img.src=r.j.url;else alert(r.j.error||"Failed")}));
+top.appendChild(btn("Stop",()=>{img.removeAttribute("src")},"ghost"));p.appendChild(top);
+const h=el("div","empty","The other device must be sharing its screen (a phone asks you to allow it first).");h.style.margin="10px 0";p.appendChild(h);p.appendChild(img)}
+
+const padBtns=[["a","A / Cross"],["b","B / Circle"],["x","X / Square"],["y","Y / Triangle"],["lb","LB / L1"],["rb","RB / R1"],["lt","LT / L2"],["rt","RT / R2"],["back","Back / Select"],["start","Start"],["ls","L stick press"],["rs","R stick press"],["up","D-pad up"],["down","D-pad down"],["left","D-pad left"],["right","D-pad right"],["lu","Left stick up"],["ld","Left stick down"],["ll","Left stick left"],["lr","Left stick right"]];
+const defPad={a:"space",b:"e",x:"r",y:"q",lb:"shift",rb:"f",lt:"rmouse",rt:"lmouse",back:"tab",start:"esc",ls:"ctrl",rs:"v",up:"up",down:"down",left:"left",right:"right",lu:"w",ld:"s",ll:"a",lr:"d"};
+function renderPad(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Game keys"));const c=el("div","card");
+c.appendChild(el("div","empty","When a phone or TV is used as a game pad, its buttons press these keys on this PC. Use key names like w, space, ctrl, up, lmouse, rmouse, f5."));
+const kv=el("div","kv");kv.style.marginTop="10px";const m=Object.assign({},defPad,S.settings.padKeys||{});const inputs={};
+padBtns.forEach(([k,t])=>{kv.appendChild(el("div","lbl",t));const i=el("input");i.type="text";i.value=m[k];inputs[k]=i;kv.appendChild(i)});c.appendChild(kv);
+const r=el("div","lg");r.style.marginTop="12px";r.appendChild(btn("Save",async()=>{const o={};for(const k in inputs)o[k]=inputs[k].value.trim();await api("/ui/settings",{padKeys:o})}));
+r.appendChild(btn("Reset",async()=>{await api("/ui/settings",{padKeys:{}});S.settings.padKeys={};render()},"ghost"));c.appendChild(r);p.appendChild(c)}
+
+function toggle(on,fn){const s=el("div","sw"+(on?" on":""));s.appendChild(el("i"));s.onclick=fn;return s}
+function renderSettings(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Settings"));const st=S.settings;
+let c=el("div","card");c.appendChild(el("h2","","Look"));let r=el("div","lg");
+[["auto","Auto"],["dark","Dark"],["light","Light"]].forEach(([k,t])=>{const x=el("div","chip"+(st.mode==k?" on":""),t);x.onclick=async()=>{await api("/ui/settings",{mode:k});st.mode=k;applyTheme();render()};r.appendChild(x)});c.appendChild(r);
+r=el("div","lg");r.style.marginTop="12px";r.appendChild(el("span","lbl","Colour"));
+[["cyan","#22D3EE"],["green","#22C55E"],["violet","#8B5CF6"],["orange","#F59E0B"],["blue","#3B82F6"]].forEach(([k,col])=>{const x=el("div","sw-c"+(st.accent==k?" on":""));x.style.background=col;x.onclick=async()=>{await api("/ui/settings",{accent:k});st.accent=k;applyTheme();render()};r.appendChild(x)});c.appendChild(r);p.appendChild(c);
+c=el("div","card");c.appendChild(el("h2","","Power"));r=el("div","lg");r.appendChild(toggle(!st.paused,async()=>{await api("/ui/settings",{paused:!st.paused});st.paused=!st.paused;render()}));
+r.appendChild(el("div","",st.paused?"SyncDecK is off. Other devices cannot see or reach this PC.":"SyncDecK is on."));c.appendChild(r);
+r=el("div","lg");r.style.marginTop="14px";r.appendChild(toggle(st.schedOn,async()=>{await api("/ui/settings",{schedOn:!st.schedOn});st.schedOn=!st.schedOn;render()}));r.appendChild(el("div","","Switch off automatically between"));
+const f=el("input");f.type="time";f.value=st.schedFrom;f.onchange=()=>api("/ui/settings",{schedFrom:f.value});const t=el("input");t.type="time";t.value=st.schedTo;t.onchange=()=>api("/ui/settings",{schedTo:t.value});
+r.appendChild(f);r.appendChild(el("span","","and"));r.appendChild(t);c.appendChild(r);p.appendChild(c);
+c=el("div","card");c.appendChild(el("h2","","Transfers"));r=el("div","lg");r.appendChild(el("span","lbl","Speed limit"));const sc=el("select");[["auto","Safe / Auto"],["10","10 MB/s"],["25","25 MB/s"],["unlimited","Unlimited"]].forEach(([k,t])=>{const o=el("option","",t);o.value=k;sc.appendChild(o)});sc.value=S.speedCap;sc.onchange=()=>api("/ui/speed",{cap:sc.value});r.appendChild(sc);c.appendChild(r);p.appendChild(c);
+if(S.autostart.supported){c=el("div","card");c.appendChild(el("h2","","Windows"));r=el("div","lg");r.appendChild(toggle(S.autostart.enabled,async()=>{await api("/ui/autostart",{on:!S.autostart.enabled});S.autostart.enabled=!S.autostart.enabled;render()}));r.appendChild(el("div","","Start with Windows"));c.appendChild(r);p.appendChild(c)}}
+
+function renderAbout(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","About SyncDecK"));const c=el("div","card");
+c.appendChild(el("div","","Free, open-source, no cloud. Your devices talk to each other over your own Wi-Fi."));
+const kv=el("div","kv");kv.style.marginTop="14px";[["Version",S.settings.version],["Developer","Hridoy Saha"],["Made with","Claude and GitHub"]].forEach(([a,b])=>{kv.appendChild(el("div","lbl",a));kv.appendChild(el("div","",b))});c.appendChild(kv);
+const out=el("div","empty");out.style.marginTop="12px";const b=btn("Check for updates",async()=>{out.textContent="Checking...";const r=await api("/ui/update");const j=r.j;out.textContent=!j.ok?j.error:(j.newer?"New version "+j.latest+" is available: "+j.url:"You have the latest version.")});b.style.marginTop="14px";c.appendChild(b);c.appendChild(out);p.appendChild(c)}
+
+function render(){if(!S)return;({home:renderHome,remote:renderRemote,screen:renderScreen,pad:renderPad,settings:renderSettings,about:renderAbout})[page]()}
+async function tick(){if(busy)return;busy=true;try{const r=await api("/ui/state");if(!r.ok)return;S=r.j;applyTheme();
+$("me").textContent=S.self.name;$("stDot").className="dotl"+(S.settings.active?"":" off");$("stTxt").textContent=S.settings.active?"On":"Off";
+$("banner").style.display=S.pending?"block":"none";if(S.pending)$("code").textContent=S.pending.code.replace(/(\d{3})(\d{3})/,"$1 $2");
+// Redraw only pages that show live data, so inputs are not reset while you use them.
+const key=page+"|"+(page=="home"?JSON.stringify([S.online,S.offline,S.transfers,S.shares]):(page=="remote"||page=="screen")?paired().map(d=>d.id).join():"");
+if(key!=lastKey){lastKey=key;render()}}finally{busy=false}}
+buildNav();setInterval(tick,1000);tick();
 </script></body></html>

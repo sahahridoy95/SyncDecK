@@ -65,6 +65,8 @@ func (a *App) uiState(w http.ResponseWriter, r *http.Request) {
 		"speedCap":  a.Cfg.GetSpeedCap(),
 		"shares":    a.Cfg.ShareList(),
 		"transfers": a.Tr.List(),
+		"settings": map[string]any{"mode": a.Cfg.Mode, "accent": a.Cfg.Accent, "paused": a.Cfg.Paused, "schedOn": a.Cfg.SchedOn,
+			"schedFrom": a.Cfg.SchedFrom, "schedTo": a.Cfg.SchedTo, "padKeys": a.Cfg.PadKeys, "active": a.Active(), "version": Version},
 		"autostart": map[string]any{"supported": AutostartSupported(), "enabled": AutostartEnabled()},
 	}
 	if code, from, ok := a.PendingCode(); ok {

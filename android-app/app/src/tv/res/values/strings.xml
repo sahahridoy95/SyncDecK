@@ -1,0 +1,4 @@
+<resources>
+    <string name="access_label">SyncDecK TV Remote</string>
+    <string name="access_desc">Lets your own phone or PC on the same Wi-Fi press arrows, OK, Back and Home on this TV. Nothing is read or sent to the internet.</string>
+</resources>

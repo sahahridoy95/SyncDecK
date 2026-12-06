@@ -59,6 +59,68 @@ class Config(ctx: Context) {
         get() = sp.getString("speedCap", "auto") ?: "auto"
         set(v) { sp.edit().putString("speedCap", v).apply() }
 
+    /** "auto" | "dark" | "light" */
+    var mode: String
+        get() = sp.getString("mode", if (deviceType == "tv") "dark" else "auto") ?: "auto"
+        set(v) { sp.edit().putString("mode", v).apply() }
+
+    /** "cyan" | "green" | "violet" | "orange" | "blue" */
+    var accent: String
+        get() = sp.getString("accent", "cyan") ?: "cyan"
+        set(v) { sp.edit().putString("accent", v).apply() }
+
+    /** Manual off switch and a daily quiet window. */
+    var paused: Boolean
+        get() = sp.getBoolean("paused", false)
+        set(v) { sp.edit().putBoolean("paused", v).apply() }
+    var schedOn: Boolean
+        get() = sp.getBoolean("schedOn", false)
+        set(v) { sp.edit().putBoolean("schedOn", v).apply() }
+    var schedFrom: String
+        get() = sp.getString("schedFrom", "23:00") ?: "23:00"
+        set(v) { sp.edit().putString("schedFrom", v).apply() }
+    var schedTo: String
+        get() = sp.getString("schedTo", "07:00") ?: "07:00"
+        set(v) { sp.edit().putString("schedTo", v).apply() }
+
+    /** Game pad layout and the custom button mapping per layout (control id -> logical button). */
+    var padLayout: String
+        get() = sp.getString("padLayout", "xbox") ?: "xbox"
+        set(v) { sp.edit().putString("padLayout", v).apply() }
+    fun padMap(layout: String): Map<String, String> {
+        val out = HashMap<String, String>()
+        try {
+            val o = JSONObject(sp.getString("padmap_$layout", "{}") ?: "{}")
+            for (k in o.keys()) out[k] = o.getString(k)
+        } catch (_: Exception) {
+        }
+        return out
+    }
+    fun setPadMap(layout: String, m: Map<String, String>) {
+        val o = JSONObject()
+        for ((k, v) in m) o.put(k, v)
+        sp.edit().putString("padmap_$layout", o.toString()).apply()
+    }
+
+    private fun minutes(s: String): Int {
+        val p = s.split(":")
+        return if (p.size == 2) (p[0].toIntOrNull() ?: 0) * 60 + (p[1].toIntOrNull() ?: 0) else 0
+    }
+
+    /** False while switched off or inside the quiet window. */
+    fun active(): Boolean {
+        if (paused) return false
+        if (schedOn) {
+            val c = java.util.Calendar.getInstance()
+            val now = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+            val f = minutes(schedFrom)
+            val t = minutes(schedTo)
+            val inside = if (f == t) false else if (f < t) now in f until t else (now >= f || now < t)
+            if (inside) return false
+        }
+        return true
+    }
+
     fun isPaired(id: String) = peers().containsKey(id)
 
     fun checkToken(id: String, token: String) =

@@ -2,10 +2,8 @@ package app.syncdeck.ui
 
 import android.app.Activity
 import android.app.Dialog
-import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -32,12 +30,12 @@ class BrowserActivity : Activity() {
     private var devName = ""
     private var share = ""
     private var path = ""
+    private var filter = "all"
+    private var last: JSONObject? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val um = getSystemService(UI_MODE_SERVICE) as UiModeManager
-        val tv = um.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
-        kit = Kit(this, if (tv) 1.35f else 1f)
+        kit = Kit.of(this)
         engine = Engine.get(this)
         devId = intent.getStringExtra("id") ?: ""
         devName = intent.getStringExtra("name") ?: "Device"
@@ -57,6 +55,11 @@ class BrowserActivity : Activity() {
         kit.clickable(send) { pickFile() }
         root.addView(send, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             .apply { topMargin = kit.dp(12); bottomMargin = kit.dp(8) })
+        val chips = LinearLayout(this)
+        for ((k, label) in listOf("all" to "All", "video" to "Video", "audio" to "Music", "photo" to "Photos")) {
+            chips.addView(kit.chip(label, filter == k) { filter = k; render(last ?: return@chip) }, kit.weight(3, 3))
+        }
+        root.addView(chips, kit.lp(bottom = 8))
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(list)
         setContentView(ScrollView(this).apply { setBackgroundColor(Theme.BG); isFillViewport = true; addView(root) })
@@ -99,6 +102,7 @@ class BrowserActivity : Activity() {
     }
 
     private fun render(j: JSONObject) {
+        last = j
         status.text = ""
         list.removeAllViews()
         if (share.isEmpty()) {
@@ -107,7 +111,7 @@ class BrowserActivity : Activity() {
             if (arr == null || arr.length() == 0) status.text = "Nothing shared on this device"
             for (i in 0 until (arr?.length() ?: 0)) {
                 val s = arr!!.getJSONObject(i)
-                list.addView(row("📁  " + s.optString("name"), "") { share = s.optString("id"); path = ""; load() })
+                list.addView(row(s.optString("name"), "") { share = s.optString("id"); path = ""; load() })
             }
             return
         }
@@ -119,12 +123,20 @@ class BrowserActivity : Activity() {
             val name = e.optString("name")
             val rel = if (path.isEmpty()) name else "$path/$name"
             if (e.optBoolean("dir")) {
-                list.addView(row("📁  $name", "") { path = rel; load() })
-            } else {
-                list.addView(row("📄  $name", Kit.size(e.optLong("size"))) { fileDialog(name, rel) })
+                list.addView(row(name, "") { path = rel; load() })
+            } else if (matches(name)) {
+                list.addView(row(name, Kit.size(e.optLong("size"))) { fileDialog(name, rel) })
             }
         }
         if (list.childCount > 0) list.getChildAt(0).requestFocus()
+    }
+
+    private val audioRe = Regex(".*\\.(mp3|m4a|aac|flac|wav|ogg|opus)$", RegexOption.IGNORE_CASE)
+    private fun matches(n: String) = when (filter) {
+        "video" -> Kit.isMedia(n) && !audioRe.matches(n)
+        "audio" -> audioRe.matches(n)
+        "photo" -> Kit.isImage(n)
+        else -> true
     }
 
     private fun fileDialog(name: String, rel: String) {
@@ -142,14 +154,20 @@ class BrowserActivity : Activity() {
             kit.clickable(b, 12) { dialog.dismiss(); action() }
             col.addView(b, LinearLayout.LayoutParams(kit.dp(260), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(10) })
         }
-        if (Kit.isMedia(name)) btn("▶  Play (stream)") {
+        if (Kit.isMedia(name)) btn("Play now (no download)") {
             startActivity(Intent(this, PlayerActivity::class.java)
                 .putExtra("url", engine.streamUrl(d, share, rel))
                 .putExtra("title", name)
                 .putExtra("pid", engine.authHeaders(d)["X-Peer-Id"])
                 .putExtra("tok", engine.authHeaders(d)["X-Token"]))
         }
-        btn("⬇  Download") {
+        if (Kit.isImage(name)) btn("View now (no download)") {
+            startActivity(Intent(this, ImageActivity::class.java)
+                .putExtra("url", engine.streamUrl(d, share, rel))
+                .putExtra("pid", engine.authHeaders(d)["X-Peer-Id"])
+                .putExtra("tok", engine.authHeaders(d)["X-Token"]))
+        }
+        btn("Download") {
             engine.download(d, share, rel, name)
             Toast.makeText(this, "Download started — see Transfers on the home screen", Toast.LENGTH_LONG).show()
         }

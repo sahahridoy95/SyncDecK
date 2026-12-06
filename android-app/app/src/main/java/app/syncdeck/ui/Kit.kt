@@ -1,26 +1,64 @@
 package app.syncdeck.ui
 
+import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import app.syncdeck.BuildConfig
+import app.syncdeck.core.Engine
 
+/** Colours for the whole app. Flat, solid surfaces only (no glass or transparency). */
 object Theme {
-    val BG = Color.parseColor("#0B0D11")
-    val CARD = Color.parseColor("#12151B")
-    val LINE = Color.parseColor("#1E232C")
-    val TEXT = Color.parseColor("#E6E9EF")
-    val MUTED = Color.parseColor("#8A93A3")
-    val CYAN = Color.parseColor("#22D3EE")
-    val GREEN = Color.parseColor("#22C55E")
-    val RED = Color.parseColor("#F87171")
+    var BG = Color.parseColor("#0B0D11")
+    var CARD = Color.parseColor("#14181F")
+    var CARD2 = Color.parseColor("#1A1F28")
+    var LINE = Color.parseColor("#242A35")
+    var TEXT = Color.parseColor("#E8EBF1")
+    var MUTED = Color.parseColor("#8B94A5")
+    var ACCENT = Color.parseColor("#22D3EE")
+    var ON = Color.parseColor("#04202A")
+    var OK = Color.parseColor("#A3E635")
+    var BAD = Color.parseColor("#F87171")
+    var CYAN = ACCENT // old name
+    var GREEN = OK
+
+    val accents = linkedMapOf(
+        "cyan" to "#22D3EE", "green" to "#22C55E", "violet" to "#8B5CF6", "orange" to "#F59E0B", "blue" to "#3B82F6"
+    )
+
+    fun load(ctx: Context) {
+        val cfg = Engine.get(ctx).config
+        val dark = when (cfg.mode) {
+            "dark" -> true
+            "light" -> false
+            else -> (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
+        if (dark) {
+            BG = Color.parseColor("#0B0D11"); CARD = Color.parseColor("#14181F"); CARD2 = Color.parseColor("#1A1F28")
+            LINE = Color.parseColor("#242A35"); TEXT = Color.parseColor("#E8EBF1"); MUTED = Color.parseColor("#8B94A5")
+            OK = Color.parseColor("#A3E635"); BAD = Color.parseColor("#F87171")
+        } else {
+            BG = Color.parseColor("#F3F5F9"); CARD = Color.parseColor("#FFFFFF"); CARD2 = Color.parseColor("#EEF1F6")
+            LINE = Color.parseColor("#DCE1EA"); TEXT = Color.parseColor("#141821"); MUTED = Color.parseColor("#5C667A")
+            OK = Color.parseColor("#3F8F10"); BAD = Color.parseColor("#C0392B")
+        }
+        ACCENT = Color.parseColor(accents[cfg.accent] ?: "#22D3EE")
+        ON = if (dark) Color.parseColor("#04202A") else Color.WHITE
+        CYAN = ACCENT; GREEN = OK
+    }
 }
 
-/** Small helpers so every screen looks the same on phone and TV. */
+/** Small helpers so every screen looks the same on phone and TV. TV gets bigger sizes and a thick focus ring. */
 class Kit(val ctx: Context, val scale: Float) {
     fun dp(v: Int) = (v * ctx.resources.displayMetrics.density * scale).toInt()
 
@@ -31,33 +69,121 @@ class Kit(val ctx: Context, val scale: Float) {
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
-    fun box(focused: Boolean, radius: Int = 16) = GradientDrawable().apply {
-        setColor(Theme.CARD)
+    fun shape(fill: Int, stroke: Int, strokeDp: Int, radius: Int) = GradientDrawable().apply {
+        setColor(fill)
         cornerRadius = dp(radius).toFloat()
-        setStroke(dp(if (focused) 3 else 1), if (focused) Theme.CYAN else Theme.LINE)
+        setStroke(dp(strokeDp).coerceAtLeast(1), stroke)
     }
 
-    fun clickable(v: View, radius: Int = 14, onClick: () -> Unit): View {
+    fun box(focused: Boolean, radius: Int = 16) =
+        shape(Theme.CARD, if (focused) Theme.ACCENT else Theme.LINE, if (focused) 3 else 1, radius)
+
+    /** Makes any view tappable and focusable (D-pad on TV). */
+    fun clickable(v: View, radius: Int = 14, primary: Boolean = false, onClick: () -> Unit): View {
         v.isFocusable = true
         v.isClickable = true
+        val fill = if (primary) Theme.ACCENT else Theme.CARD
+        val fillPressed = if (primary) Theme.ACCENT else Theme.CARD2
         v.background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), box(true, radius))
-            addState(intArrayOf(android.R.attr.state_pressed), box(true, radius))
-            addState(intArrayOf(), box(false, radius))
+            addState(intArrayOf(android.R.attr.state_focused), shape(fill, Theme.TEXT, 3, radius))
+            addState(intArrayOf(android.R.attr.state_pressed), shape(fillPressed, Theme.ACCENT, 2, radius))
+            addState(intArrayOf(), shape(fill, if (primary) Theme.ACCENT else Theme.LINE, 1, radius))
         }
         v.setOnClickListener { onClick() }
         return v
     }
 
+    fun lp(top: Int = 0, bottom: Int = 0, w: Int = ViewGroup.LayoutParams.MATCH_PARENT) =
+        LinearLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top); bottomMargin = dp(bottom) }
+
+    fun weight(l: Int = 4, r: Int = 4) =
+        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(l), 0, dp(r), 0) }
+
+    /** A button. [primary] is the one filled with the accent colour. */
+    fun button(label: String, primary: Boolean = false, onClick: () -> Unit): TextView {
+        val t = text(label, 15f, if (primary) Theme.ON else Theme.TEXT, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+        clickable(t, 14, primary, onClick)
+        return t
+    }
+
+    fun card(): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = shape(Theme.CARD, Theme.LINE, 1, 16)
+    }
+
+    fun section(label: String): TextView = text(label.uppercase(), 11f, Theme.MUTED, true).apply { letterSpacing = 0.1f }
+
+    fun chip(label: String, selected: Boolean, onClick: () -> Unit): TextView {
+        val t = text(label, 14f, if (selected) Theme.ON else Theme.TEXT, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+        }
+        clickable(t, 20, selected, onClick)
+        return t
+    }
+
+    /** A row with a label and an ON/OFF pill. */
+    fun switchRow(label: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit): View {
+        var state = on
+        val row = LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(text(label, 16f, bold = true))
+        if (sub.isNotEmpty()) col.addView(text(sub, 12f, Theme.MUTED))
+        row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val knob = text(if (state) "ON" else "OFF", 12f, if (state) Theme.ON else Theme.MUTED, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            background = shape(if (state) Theme.ACCENT else Theme.CARD2, Theme.LINE, 1, 14)
+        }
+        row.addView(knob)
+        clickable(row, 14) {
+            state = !state
+            knob.text = if (state) "ON" else "OFF"
+            knob.setTextColor(if (state) Theme.ON else Theme.MUTED)
+            knob.background = shape(if (state) Theme.ACCENT else Theme.CARD2, Theme.LINE, 1, 14)
+            onChange(state)
+        }
+        return row
+    }
+
+    /** Standard page: a scrolling column with a title. */
+    fun page(title: String, sub: String = ""): Pair<ScrollView, LinearLayout> {
+        val col = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(22), dp(18), dp(26))
+        }
+        col.addView(text(title, 24f, bold = true))
+        if (sub.isNotEmpty()) col.addView(text(sub, 13f, Theme.MUTED))
+        val sv = ScrollView(ctx).apply { setBackgroundColor(Theme.BG); isFillViewport = true; addView(col) }
+        return Pair(sv, col)
+    }
+
     companion object {
         private val MEDIA = Regex(".*\\.(mp4|mkv|webm|mov|m4v|avi|3gp|ts|mp3|m4a|aac|flac|wav|ogg|opus)$", RegexOption.IGNORE_CASE)
+        private val IMAGE = Regex(".*\\.(jpg|jpeg|png|gif|webp|bmp)$", RegexOption.IGNORE_CASE)
         fun isMedia(name: String) = MEDIA.matches(name)
+        fun isImage(name: String) = IMAGE.matches(name)
 
         fun size(n: Long): String = when {
             n >= 1_000_000_000 -> "%.1f GB".format(n / 1e9)
             n >= 1_000_000 -> "%.1f MB".format(n / 1e6)
             n >= 1_000 -> "${n / 1000} KB"
             else -> "$n B"
+        }
+
+        val isTv: Boolean get() = BuildConfig.TV
+
+        /** Common start for every screen: loads the theme and returns a Kit sized for this device. */
+        fun of(a: Activity): Kit {
+            Theme.load(a)
+            return Kit(a, if (BuildConfig.TV) 1.35f else 1f)
         }
     }
 }

@@ -123,6 +123,10 @@ func (a *App) authed(h http.HandlerFunc) http.HandlerFunc {
 		if id == "" {
 			id, tok = r.URL.Query().Get("pid"), r.URL.Query().Get("tok")
 		}
+		if !a.Active() {
+			writeJSON(w, 503, map[string]any{"ok": false, "error": "switched off"})
+			return
+		}
 		if !a.Cfg.CheckToken(id, tok) {
 			writeJSON(w, 401, map[string]any{"ok": false, "error": "not paired"})
 			return

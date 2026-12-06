@@ -50,6 +50,8 @@ type Discovery struct {
 	conn     net.PacketConn
 	stop     chan struct{}
 	once     sync.Once
+	// Mute, when set and true, stops announcing (switched off / quiet hours).
+	Mute func() bool
 }
 
 func NewDiscovery(self Self, udpPort, httpPort int) *Discovery {
@@ -114,6 +116,9 @@ func broadcastAddrs() []net.IP {
 }
 
 func (d *Discovery) broadcast(t string) {
+	if d.Mute != nil && d.Mute() {
+		return
+	}
 	data := d.msg(t)
 	for _, ip := range broadcastAddrs() {
 		_, _ = d.conn.WriteTo(data, &net.UDPAddr{IP: ip, Port: d.udpPort})
