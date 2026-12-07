@@ -26,6 +26,7 @@ android {
 
     defaultConfig {
         minSdk = 22
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         targetSdk = 34
         versionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("APP_VERSION") ?: "0.1.0"
@@ -60,5 +61,5 @@ android {
 
 dependencies {
     implementation("org.nanohttpd:nanohttpd:2.3.1") // tiny local web server (no cloud)
-    implementation("com.google.android.exoplayer:exoplayer-core:2.19.1") // video/audio streaming, API 21+
+    implementation("org.videolan.android:libvlc-all:3.6.0") // plays almost every video/audio format with sound, subtitles and tracks
 }

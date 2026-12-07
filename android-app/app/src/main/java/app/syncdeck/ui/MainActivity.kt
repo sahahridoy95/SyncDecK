@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -23,15 +24,24 @@ import app.syncdeck.core.ScreenService
 import app.syncdeck.core.SyncService
 import org.json.JSONObject
 
-/** Home screen. Phone: touch cards. TV: bigger cards that work with the remote's D-pad. */
+/**
+ * Home. Four tabs:
+ *  Devices  - who is on the Wi-Fi, pair with them
+ *  Library  - browse and play files, photos and music on a device; transfers
+ *  Control  - remote, screen, game pad, quick actions
+ *  Settings - look, power, speed, about
+ */
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var engine: Engine
     private lateinit var kit: Kit
-    private lateinit var devicesBox: LinearLayout
-    private lateinit var banner: TextView
-    private lateinit var transfersBox: LinearLayout
-    private lateinit var offCard: LinearLayout
+    private lateinit var content: FrameLayout
+    private lateinit var tabBar: LinearLayout
+    private var tab = 0
+    private var banner: TextView? = null
+    private var offCard: LinearLayout? = null
+    private var devicesBox: LinearLayout? = null
+    private var transfersBox: LinearLayout? = null
     private var shareBtn: TextView? = null
     private var lastSig = ""
     private var themeSig = ""
@@ -51,9 +61,20 @@ class MainActivity : Activity() {
         engine = Engine.get(this)
         kit = Kit.of(this)
         themeSig = sigOfTheme()
+        tab = if (intent.hasExtra("tab")) intent.getIntExtra("tab", 0) else lastTab
         askPermissions()
         SyncService.start(this)
-        setContentView(build())
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Theme.BG) }
+        content = FrameLayout(this)
+        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        tabBar = LinearLayout(this).apply {
+            setBackgroundColor(Theme.CARD)
+            setPadding(kit.dp(6), kit.dp(6), kit.dp(6), kit.dp(6))
+        }
+        root.addView(tabBar, LinearLayout.LayoutParams(-1, -2))
+        setContentView(root)
+        showTab(tab)
     }
 
     private fun askPermissions() {
@@ -84,20 +105,58 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    // ---------- screen ----------
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (tab != 0) showTab(0) else super.onBackPressed()
+    }
 
-    private fun build(): View {
-        val (scroll, root) = kit.page("SyncDecK", engine.self.name)
-        root.removeAllViews()
+    // ---------- tabs ----------
+
+    private fun showTab(i: Int) {
+        tab = i
+        lastTab = i
+        lastSig = ""
+        banner = null; offCard = null; devicesBox = null; transfersBox = null; shareBtn = null
+        tabBar.removeAllViews()
+        val names = listOf("Devices", "Library", "Control", "Settings")
+        for ((n, label) in names.withIndex()) {
+            val t = kit.text(label, 14f, if (n == i) Theme.ACCENT else Theme.MUTED, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, kit.dp(12), 0, kit.dp(12))
+            }
+            kit.clickable(t, 12) { showTab(n) }
+            t.background = if (n == i) kit.shape(Theme.CARD2, Theme.ACCENT, 1, 12) else kit.shape(Theme.CARD, Theme.CARD, 0, 12)
+            tabBar.addView(t, kit.weight(3, 3))
+        }
+        content.removeAllViews()
+        content.addView(when (i) {
+            0 -> devicesPage()
+            1 -> libraryPage()
+            2 -> controlPage()
+            else -> SettingsPage(this, kit, engine) { recreate() }.build()
+        }, FrameLayout.LayoutParams(-1, -1))
+        refresh()
+    }
+
+    private fun header(root: LinearLayout, title: String, sub: String) {
         val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        head.addView(ImageView(this).apply { setImageResource(R.drawable.ic_logo) }, LinearLayout.LayoutParams(kit.dp(46), kit.dp(46)))
+        head.addView(ImageView(this).apply { setImageResource(R.drawable.ic_logo) }, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)))
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(12), 0, 0, 0) }
-        titles.addView(kit.text("SyncDecK", 24f, bold = true))
-        titles.addView(kit.text(engine.self.name, 13f, Theme.MUTED))
+        titles.addView(kit.text(title, 22f, bold = true))
+        titles.addView(kit.text(sub, 12f, Theme.MUTED))
         head.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(kit.button("Settings") { startActivity(Intent(this, SettingsActivity::class.java)) })
         root.addView(head)
+    }
 
+    private fun page(title: String, sub: String): Pair<View, LinearLayout> {
+        val (scroll, root) = kit.page(title, sub)
+        root.removeAllViews()
+        header(root, title, sub)
+        return Pair(scroll, root)
+    }
+
+    private fun devicesPage(): View {
+        val (scroll, root) = page("Devices", engine.self.name)
         banner = kit.text("", 16f, Theme.ACCENT, true).apply {
             gravity = Gravity.CENTER
             setPadding(kit.dp(14), kit.dp(14), kit.dp(14), kit.dp(14))
@@ -105,22 +164,35 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
         root.addView(banner, kit.lp(top = 16))
-
         offCard = kit.card().apply { visibility = View.GONE }
-        offCard.addView(kit.text("SyncDecK is switched off", 16f, bold = true))
-        offCard.addView(kit.text("Other devices cannot see this one.", 13f, Theme.MUTED))
-        offCard.addView(kit.button("Turn on", true) {
+        offCard!!.addView(kit.text("SyncDecK is switched off", 16f, bold = true))
+        offCard!!.addView(kit.text("Other devices cannot see this one.", 13f, Theme.MUTED))
+        offCard!!.addView(kit.button("Turn on", true) {
             engine.config.paused = false
             SyncService.start(this)
             refresh()
         }, kit.lp(top = 10))
         root.addView(offCard, kit.lp(top = 14))
-
-        root.addView(kit.section("Devices on this Wi-Fi"), kit.lp(top = 22, bottom = 8))
+        root.addView(kit.section("On this Wi-Fi"), kit.lp(top = 20, bottom = 8))
         devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(devicesBox)
+        return scroll
+    }
 
-        root.addView(kit.section("Quick actions"), kit.lp(top = 22, bottom = 8))
+    private fun libraryPage(): View {
+        val (scroll, root) = page("Library", "Videos, music, photos and files")
+        root.addView(kit.section("Open files on"), kit.lp(top = 16, bottom = 8))
+        devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(devicesBox)
+        root.addView(kit.section("Transfers"), kit.lp(top = 22, bottom = 8))
+        transfersBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(transfersBox)
+        return scroll
+    }
+
+    private fun controlPage(): View {
+        val (scroll, root) = page("Control", "Remote, screen and game pad")
+        root.addView(kit.section("Quick actions"), kit.lp(top = 16, bottom = 8))
         val row = LinearLayout(this)
         if (!Kit.isTv) {
             val b = kit.button("Share my screen") { toggleShare() }
@@ -130,18 +202,9 @@ class MainActivity : Activity() {
         row.addView(kit.button("Pause all") { everyone(JSONObject().put("a", "media").put("k", "playpause")) }, kit.weight())
         row.addView(kit.button("Mute all") { everyone(JSONObject().put("a", "vol").put("d", 0)) }, kit.weight())
         root.addView(row)
-
-        root.addView(kit.section("Transfers"), kit.lp(top = 22, bottom = 8))
-        transfersBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(transfersBox)
-
-        val quit = kit.button("Quit SyncDecK") {
-            stopService(Intent(this, SyncService::class.java))
-            ScreenService.stop(this)
-            finishAndRemoveTask()
-        }
-        quit.setTextColor(Theme.BAD)
-        root.addView(quit, kit.lp(top = 26))
+        root.addView(kit.section("Control a device"), kit.lp(top = 22, bottom = 8))
+        devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(devicesBox)
         return scroll
     }
 
@@ -167,39 +230,49 @@ class MainActivity : Activity() {
     // ---------- live refresh ----------
 
     private fun refresh() {
-        offCard.visibility = if (engine.config.active()) View.GONE else View.VISIBLE
+        offCard?.visibility = if (engine.config.active()) View.GONE else View.VISIBLE
         shareBtn?.text = if (ScreenFeed.running) "Stop sharing" else "Share my screen"
-        val p = engine.pendingCode()
-        if (p != null) {
-            val c = p.first
-            banner.text = "${p.second} wants to pair\nType this code on it: ${c.substring(0, 3)} ${c.substring(3)}"
-            banner.visibility = View.VISIBLE
-        } else {
-            banner.visibility = View.GONE
+        banner?.let { b ->
+            val p = engine.pendingCode()
+            if (p != null) {
+                val c = p.first
+                b.text = "${p.second} wants to pair\nType this code on it: ${c.substring(0, 3)} ${c.substring(3)}"
+                b.visibility = View.VISIBLE
+            } else {
+                b.visibility = View.GONE
+            }
         }
-        showTransfers()
+        transfersBox?.let { showTransfers(it) }
+        val box = devicesBox ?: return
         val online = engine.discovery.online()
         val ids = online.map { it.id }.toSet()
         val offline = engine.config.peers().values.filter { it.id !in ids }
-        val sig = online.joinToString { it.id + engine.config.isPaired(it.id) } + "|" + offline.joinToString { it.id }
+        val sig = tab.toString() + online.joinToString { it.id + engine.config.isPaired(it.id) } + "|" + offline.joinToString { it.id }
         if (sig == lastSig) return
         lastSig = sig
-        devicesBox.removeAllViews()
-        for (d in online) devicesBox.addView(deviceView(d.name, d.type, engine.config.isPaired(d.id), true, d))
-        for (o in offline) devicesBox.addView(deviceView(o.name, o.type, true, false, null))
-        if (devicesBox.childCount == 0) {
-            devicesBox.addView(kit.text("Looking for devices. Open SyncDecK on another device on this Wi-Fi.", 14f, Theme.MUTED))
+        box.removeAllViews()
+        when (tab) {
+            0 -> {
+                for (d in online) box.addView(deviceView(d.name, d.type, engine.config.isPaired(d.id), true, d))
+                for (o in offline) box.addView(deviceView(o.name, o.type, true, false, null))
+                if (box.childCount == 0) box.addView(kit.text("Looking for devices. Open SyncDecK on another device on this Wi-Fi.", 14f, Theme.MUTED))
+            }
+            else -> {
+                val ready = online.filter { engine.config.isPaired(it.id) }
+                for (d in ready) box.addView(actionCard(d))
+                if (ready.isEmpty()) box.addView(kit.text("No connected device yet. Go to Devices and pair one.", 14f, Theme.MUTED))
+            }
         }
     }
 
-    private fun showTransfers() {
-        transfersBox.removeAllViews()
+    private fun showTransfers(box: LinearLayout) {
+        box.removeAllViews()
         val list = engine.transfers.toList().asReversed()
         if (list.isEmpty()) {
-            transfersBox.addView(kit.text("No transfers yet.", 14f, Theme.MUTED))
+            box.addView(kit.text("No transfers yet.", 14f, Theme.MUTED))
             return
         }
-        for (t in list.take(6)) {
+        for (t in list.take(8)) {
             val arrow = if (t.dir == "down") "Down" else "Up"
             val state = when {
                 t.status == "error" -> "failed: ${t.err}"
@@ -208,7 +281,7 @@ class MainActivity : Activity() {
                 else -> Kit.size(t.done)
             }
             val col = if (t.status == "error") Theme.BAD else if (t.status == "done") Theme.OK else Theme.TEXT
-            transfersBox.addView(kit.text("$arrow  ${t.name}  -  ${t.peer}  -  $state", 13f, col).apply {
+            box.addView(kit.text("$arrow  ${t.name}  -  ${t.peer}  -  $state", 13f, col).apply {
                 setPadding(0, kit.dp(4), 0, kit.dp(4))
             })
         }
@@ -216,8 +289,34 @@ class MainActivity : Activity() {
 
     private fun typeName(t: String) = when (t) { "tv" -> "TV"; "pc" -> "PC"; else -> "Phone" }
 
+    /** A card for Library or Control: the device and the things you can do with it. */
+    private fun actionCard(dev: Device): View {
+        val c = kit.card()
+        c.addView(kit.text(dev.name, 17f, bold = true))
+        c.addView(kit.text(typeName(dev.type), 12f, Theme.MUTED))
+        val row = LinearLayout(this)
+        if (tab == 1) {
+            row.addView(kit.button("Browse files", true) {
+                startActivity(Intent(this, BrowserActivity::class.java).putExtra("id", dev.id).putExtra("name", dev.name))
+            }, kit.weight())
+        } else {
+            row.addView(kit.button("Remote", true) {
+                startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", dev.id))
+            }, kit.weight())
+            row.addView(kit.button("Screen") {
+                startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", dev.id))
+            }, kit.weight())
+            if (dev.type == "pc" && !Kit.isTv) row.addView(kit.button("Game pad") {
+                startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", dev.id))
+            }, kit.weight())
+        }
+        c.addView(row, kit.lp(top = 10))
+        c.layoutParams = kit.lp(top = 4, bottom = 6)
+        return c
+    }
+
     private fun deviceView(name: String, type: String, paired: Boolean, online: Boolean, dev: Device?): View {
-        val status = when { paired && online -> "Connected - tap to open"; paired -> "Offline"; else -> "Tap to pair" }
+        val status = when { paired && online -> "Connected"; paired -> "Offline"; else -> "Tap to pair" }
         val v = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(kit.dp(16), kit.dp(14), kit.dp(16), kit.dp(14))
@@ -226,41 +325,10 @@ class MainActivity : Activity() {
         v.addView(kit.text("${typeName(type)}  -  $status", 13f, if (paired && online) Theme.OK else if (paired) Theme.MUTED else Theme.ACCENT))
         kit.clickable(v, 16) {
             if (dev == null) return@clickable
-            if (!paired) startPair(dev) else actions(dev)
+            if (!paired) startPair(dev) else showTab(1)
         }
         v.layoutParams = kit.lp(top = 4, bottom = 4)
         return v
-    }
-
-    /** What to do with a connected device. */
-    private fun actions(dev: Device) {
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(kit.dp(22), kit.dp(20), kit.dp(22), kit.dp(20))
-            setBackgroundColor(Theme.BG)
-        }
-        col.addView(kit.text(dev.name, 18f, bold = true))
-        col.addView(kit.text(typeName(dev.type), 13f, Theme.MUTED))
-        fun add(label: String, primary: Boolean = false, go: () -> Unit) {
-            col.addView(kit.button(label, primary) { dialog.dismiss(); go() }, kit.lp(top = 10, w = kit.dp(280)))
-        }
-        add("Files, videos and photos", true) {
-            startActivity(Intent(this, BrowserActivity::class.java).putExtra("id", dev.id).putExtra("name", dev.name))
-        }
-        add("Remote control") {
-            startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", dev.id))
-        }
-        add("Watch its screen") {
-            startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", dev.id))
-        }
-        if (dev.type == "pc" && !Kit.isTv) add("Use phone as game pad") {
-            startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", dev.id))
-        }
-        add("Close") {}
-        dialog.setContentView(col)
-        dialog.show()
     }
 
     // ---------- pairing ----------
@@ -336,4 +404,6 @@ class MainActivity : Activity() {
         dialog.setContentView(col)
         dialog.show()
     }
+
+    companion object { var lastTab = 0 }
 }

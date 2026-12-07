@@ -139,6 +139,20 @@ class BrowserActivity : Activity() {
         else -> true
     }
 
+    /** A subtitle file with the same name next to the video (srt, ass, ssa, vtt, sub). */
+    private fun findSubtitle(d: Device, name: String, rel: String): String? {
+        val base = name.substringBeforeLast('.')
+        val arr = last?.optJSONArray("entries") ?: return null
+        for (i in 0 until arr.length()) {
+            val n = arr.getJSONObject(i).optString("name")
+            if (n.startsWith("$base.", true) && n.substringAfterLast('.').lowercase() in listOf("srt", "ass", "ssa", "vtt", "sub")) {
+                val r = if (path.isEmpty()) n else "$path/$n"
+                return engine.streamUrl(d, share, r)
+            }
+        }
+        return null
+    }
+
     private fun fileDialog(name: String, rel: String) {
         val d = dev() ?: return
         val dialog = Dialog(this)
@@ -158,8 +172,7 @@ class BrowserActivity : Activity() {
             startActivity(Intent(this, PlayerActivity::class.java)
                 .putExtra("url", engine.streamUrl(d, share, rel))
                 .putExtra("title", name)
-                .putExtra("pid", engine.authHeaders(d)["X-Peer-Id"])
-                .putExtra("tok", engine.authHeaders(d)["X-Token"]))
+                .putExtra("sub", findSubtitle(d, name, rel)))
         }
         if (Kit.isImage(name)) btn("View now (no download)") {
             startActivity(Intent(this, ImageActivity::class.java)

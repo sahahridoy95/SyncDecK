@@ -254,8 +254,10 @@ class Engine private constructor(private val appCtx: Context) {
     fun authHeaders(dev: Device): Map<String, String> =
         mapOf("X-Peer-Id" to self.id, "X-Token" to (config.peers()[dev.id]?.token ?: ""))
 
-    fun streamUrl(dev: Device, share: String, rel: String) =
-        "http://${dev.ip}:${dev.port}/api/file?share=${enc(share)}&path=${enc(rel)}"
+    fun streamUrl(dev: Device, share: String, rel: String): String {
+        val tok = config.peers()[dev.id]?.token ?: ""
+        return "http://${dev.ip}:${dev.port}/api/file?share=${enc(share)}&path=${enc(rel)}&pid=${enc(self.id)}&tok=${enc(tok)}"
+    }
 
     /** Lists shares ("/api/shares") or a folder ("/api/list"). Call from a background thread. */
     fun getJson(dev: Device, path: String, q: Map<String, String>): JSONObject {
@@ -444,7 +446,6 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
                 val dir = LocalShares.resolve(share, rel)
                 if (dir == null || !dir.isDirectory) return err(404, "cannot open folder")
                 val items = (dir.listFiles() ?: emptyArray())
-                    .filter { !it.name.startsWith(".") }
                     .sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
                 val arr = JSONArray()
                 for (f in items) {

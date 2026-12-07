@@ -23,3 +23,6 @@ func osClipSet(s string)                       { clipboard = s }
 func osApps() []AppEntry                       { return []AppEntry{} }
 func osLaunch(id string) error                 { return errors.New("not supported") }
 func osScreenJPEG(maxW, q int) ([]byte, error) { return nil, errors.New("not supported") }
+
+func osTasks() []map[string]string { return []map[string]string{} }
+func osKill(id string) bool        { return false }

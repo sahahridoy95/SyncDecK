@@ -243,6 +243,12 @@ func osPower(k string) {
 		hidden("rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0")
 	case "screenoff":
 		pPostMessage.Call(0xFFFF, 0x0112, 0xF170, 2)
+	case "shutdown":
+		hidden("shutdown.exe", "/s", "/t", "10")
+	case "restart":
+		hidden("shutdown.exe", "/r", "/t", "10")
+	case "cancel":
+		hidden("shutdown.exe", "/a")
 	}
 }
 
@@ -410,4 +416,29 @@ func osScreenJPEG(maxW, quality int) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// osTasks lists programs that have a window open (name and id), like a simple Task Manager.
+func osTasks() []map[string]string {
+	out, err := psRun("Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { \"$($_.Id)|$($_.ProcessName)|$($_.MainWindowTitle)\" }")
+	list := []map[string]string{}
+	if err != nil {
+		return list
+	}
+	for _, line := range strings.Split(out, "\n") {
+		p := strings.SplitN(strings.TrimSpace(line), "|", 3)
+		if len(p) == 3 {
+			list = append(list, map[string]string{"id": p[0], "name": p[1], "title": p[2]})
+		}
+	}
+	return list
+}
+
+// osKill asks a program to close (like pressing its X button).
+func osKill(id string) bool {
+	if _, err := strconv.Atoi(id); err != nil {
+		return false
+	}
+	_, err := psRun("(Get-Process -Id " + id + ").CloseMainWindow() | Out-Null")
+	return err == nil
 }

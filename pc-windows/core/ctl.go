@@ -72,6 +72,17 @@ type ctlReq struct {
 	Y  float64 `json:"y"`
 }
 
+// keyCombo presses keys like "ctrl+shift+esc": all down in order, then all up in reverse.
+func keyCombo(k string) {
+	parts := strings.Split(k, "+")
+	for _, p := range parts {
+		osKey(strings.TrimSpace(p), true)
+	}
+	for i := len(parts) - 1; i >= 0; i-- {
+		osKey(strings.TrimSpace(parts[i]), false)
+	}
+}
+
 // apiCtl: one endpoint for every remote action, used by phones and TVs (authenticated).
 func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 	var q ctlReq
@@ -89,8 +100,14 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 		out["canBrightness"] = hasB
 		out["canPower"] = true
 	case "key":
-		osKey(q.K, true)
-		osKey(q.K, false)
+		keyCombo(q.K)
+	case "tasks":
+		out["tasks"] = osTasks()
+	case "kill":
+		if !osKill(q.ID) {
+			out["ok"] = false
+			out["error"] = "could not close that program"
+		}
 	case "keydown":
 		osKey(q.K, true)
 	case "keyup":

@@ -147,6 +147,7 @@ type entry struct {
 	Name string `json:"name"`
 	Dir  bool   `json:"dir"`
 	Size int64  `json:"size"`
+	Mod  int64  `json:"mod"`
 }
 
 func (a *App) apiList(w http.ResponseWriter, r *http.Request) {
@@ -162,13 +163,24 @@ func (a *App) apiList(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []entry{}
 	for _, it := range items {
-		if strings.HasPrefix(it.Name(), ".") {
+		e := entry{Name: it.Name(), Dir: it.IsDir()}
+		info, err := it.Info()
+		if err != nil {
 			continue
 		}
-		e := entry{Name: it.Name(), Dir: it.IsDir()}
-		if info, err := it.Info(); err == nil && !it.IsDir() {
+		if it.Type()&os.ModeSymlink != 0 || it.Type()&os.ModeIrregular != 0 {
+			// shortcuts and junctions (like Documents) must open as folders
+			st, err := os.Stat(filepath.Join(full, it.Name()))
+			if err != nil {
+				continue
+			}
+			e.Dir = st.IsDir()
+			info = st
+		}
+		if !e.Dir {
 			e.Size = info.Size()
 		}
+		e.Mod = info.ModTime().Unix()
 		out = append(out, e)
 	}
 	sort.Slice(out, func(i, j int) bool {
