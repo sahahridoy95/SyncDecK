@@ -33,7 +33,19 @@ jobs:
           echo "APP_VERSION=$V" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       - name: Restore signing key
-        run: base64 -d android-app/signing/syncdeck.jks.b64 > android-app/app/syncdeck.jks
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          if [[ -n "$KS_B64" && -n "$KS_PASS" ]]; then
+            echo "$KS_B64" | base64 -d > android-app/app/syncdeck.jks
+            echo "SYNCDECK_KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          else
+            # No saved key: make a throw-away one so the build still works (updates will not install over older versions).
+            P=$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')
+            keytool -genkeypair -keystore android-app/app/syncdeck.jks -alias syncdeck -keyalg RSA -keysize 2048 -validity 10000 -storepass "$P" -keypass "$P" -dname "CN=SyncDecK"
+            echo "SYNCDECK_KS_PASS=$P" >> "$GITHUB_ENV"
+          fi
       - name: Build APKs (phone + TV)
         working-directory: android-app
         run: gradle assembleMobileRelease assembleTvRelease --no-daemon --stacktrace

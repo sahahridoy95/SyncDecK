@@ -34,13 +34,13 @@ android {
 
     // One fixed signing key for every release, so updates install over older versions.
     val ks = file("syncdeck.jks")
-    if (ks.exists()) {
+    if (ks.exists() && System.getenv("SYNCDECK_KS_PASS") != null) {
         signingConfigs {
             create("release") {
                 storeFile = ks
-                storePassword = "syncdeck123"
+                storePassword = System.getenv("SYNCDECK_KS_PASS") ?: ""
                 keyAlias = "syncdeck"
-                keyPassword = "syncdeck123"
+                keyPassword = System.getenv("SYNCDECK_KS_PASS") ?: ""
             }
         }
     }
@@ -48,7 +48,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (ks.exists()) signingConfig = signingConfigs.getByName("release")
+            if (ks.exists() && System.getenv("SYNCDECK_KS_PASS") != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
