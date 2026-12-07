@@ -70,10 +70,19 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then T="$GITHUB_REF_NAME"; fi
           if [[ -n "$T" ]]; then V="${T#v}"; else V="0.0.${GITHUB_RUN_NUMBER}-dev"; fi
           go build -ldflags "-H=windowsgui -s -w -X syncdeck/core.Version=$V" -o SyncDecK.exe .
+      - name: Build Setup.exe installer
+        run: |
+          T="${{ inputs.tag }}"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then T="$GITHUB_REF_NAME"; fi
+          if [[ -n "$T" ]]; then V="${T#v}"; else V="0.0.${GITHUB_RUN_NUMBER}"; fi
+          choco install innosetup -y --no-progress
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "//DVersion=$V" installer.iss
       - uses: actions/upload-artifact@v4
         with:
           name: SyncDecK-windows
-          path: pc-windows/SyncDecK.exe
+          path: |
+            pc-windows/SyncDecK.exe
+            pc-windows/SyncDecK-Setup.exe
 
   release:
     if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
@@ -91,4 +100,5 @@ jobs:
             dist/SyncDecK-phone.apk
             dist/SyncDecK-tv.apk
             dist/SyncDecK.exe
+            dist/SyncDecK-Setup.exe
           generate_release_notes: true

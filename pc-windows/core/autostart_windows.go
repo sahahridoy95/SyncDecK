@@ -29,5 +29,5 @@ func SetAutostart(on bool) error {
 	if err != nil {
 		return err
 	}
-	return reg("add", runKey, "/v", "SyncDecK", "/t", "REG_SZ", "/d", `"`+exe+`"`, "/f")
+	return reg("add", runKey, "/v", "SyncDecK", "/t", "REG_SZ", "/d", `"`+exe+`" --background`, "/f")
 }

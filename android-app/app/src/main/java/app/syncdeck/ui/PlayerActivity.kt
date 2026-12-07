@@ -118,7 +118,7 @@ class PlayerActivity : Activity() {
                 b.text = "Speed " + speeds[speedIdx].toString().removeSuffix(".0") + "x"
             }
         }, kit.weight(4, 4))
-        bar.addView(kit.button("Fit").also { b ->
+        bar.addView(kit.button("Fit") {}.also { b ->
             b.setOnClickListener {
                 fitFill = !fitFill
                 applyFit()
