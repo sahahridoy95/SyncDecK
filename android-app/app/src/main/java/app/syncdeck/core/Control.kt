@@ -96,6 +96,19 @@ object Control {
                     val inj = Inject.impl ?: return fail("This device cannot type remotely")
                     if (!inj.text(q.optString("s"))) return fail("No text box is selected on that device")
                 }
+                "ring" -> {
+                    main.post {
+                        try {
+                            val am2 = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                            am2.setStreamVolume(AudioManager.STREAM_ALARM, am2.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+                            val r = android.media.RingtoneManager.getRingtone(ctx, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM))
+                            r.setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).build())
+                            r.play()
+                            main.postDelayed({ try { r.stop() } catch (_: Exception) {} }, 15000)
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
                 "power" -> {
                     val inj = Inject.impl ?: return fail("This device cannot lock remotely")
                     if (!inj.lock()) return fail("Lock not supported on this Android version")

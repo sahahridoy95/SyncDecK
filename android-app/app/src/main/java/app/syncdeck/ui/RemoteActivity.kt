@@ -237,6 +237,10 @@ class RemoteActivity : Activity() {
         c.addView(kit.section("Power"), kit.lp(top = 18, bottom = 6))
         c.addView(row(kit.button("Lock") { send(act("power", "k" to "lock")) }, kit.button("Sleep") { send(act("power", "k" to "sleep")) },
             kit.button("Screen off") { send(act("power", "k" to "screenoff")) }))
+        if (!isPc) {
+            c.addView(kit.section("Find"), kit.lp(top = 18, bottom = 6))
+            c.addView(kit.button("Ring this device (15 s)") { send(act("ring")) })
+        }
         if (isPc) {
             c.addView(row(
                 kit.button("Restart") { confirm("Restart $devName in 10 seconds?") { send(act("power", "k" to "restart")) } },

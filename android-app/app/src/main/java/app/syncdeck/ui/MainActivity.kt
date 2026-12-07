@@ -120,13 +120,17 @@ class MainActivity : Activity() {
         tabBar.removeAllViews()
         val names = listOf("Devices", "Library", "Control", "Settings")
         for ((n, label) in names.withIndex()) {
-            val t = kit.text(label, 14f, if (n == i) Theme.ACCENT else Theme.MUTED, true).apply {
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(0, kit.dp(12), 0, kit.dp(12))
+                setPadding(0, kit.dp(8), 0, kit.dp(8))
             }
-            kit.clickable(t, 12) { showTab(n) }
-            t.background = if (n == i) kit.shape(Theme.CARD2, Theme.ACCENT, 1, 12) else kit.shape(Theme.CARD, Theme.CARD, 0, 12)
-            tabBar.addView(t, kit.weight(3, 3))
+            val tint = if (n == i) Theme.ACCENT else Theme.MUTED
+            col.addView(IconView(this, listOf("pc", "folder", "pad", "gear")[n], tint), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)))
+            col.addView(kit.text(label, 11f, tint, true).apply { gravity = Gravity.CENTER })
+            kit.clickable(col, 12) { showTab(n) }
+            col.background = if (n == i) kit.shape(Theme.CARD2, Theme.ACCENT, 1, 12) else kit.shape(Theme.CARD, Theme.CARD, 0, 12)
+            tabBar.addView(col, kit.weight(3, 3))
         }
         content.removeAllViews()
         content.addView(when (i) {
@@ -287,13 +291,20 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun iconOf(t: String) = when (t) { "tv" -> "tv"; "pc" -> "pc"; else -> "phone" }
+
     private fun typeName(t: String) = when (t) { "tv" -> "TV"; "pc" -> "PC"; else -> "Phone" }
 
     /** A card for Library or Control: the device and the things you can do with it. */
     private fun actionCard(dev: Device): View {
         val c = kit.card()
-        c.addView(kit.text(dev.name, 17f, bold = true))
-        c.addView(kit.text(typeName(dev.type), 12f, Theme.MUTED))
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(kit.badge(iconOf(dev.type), 42))
+        val nm = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(12), 0, 0, 0) }
+        nm.addView(kit.text(dev.name, 17f, bold = true))
+        nm.addView(kit.text(typeName(dev.type) + "  -  connected", 12f, Theme.OK))
+        top.addView(nm)
+        c.addView(top)
         val row = LinearLayout(this)
         if (tab == 1) {
             row.addView(kit.button("Browse files", true) {
@@ -318,11 +329,14 @@ class MainActivity : Activity() {
     private fun deviceView(name: String, type: String, paired: Boolean, online: Boolean, dev: Device?): View {
         val status = when { paired && online -> "Connected"; paired -> "Offline"; else -> "Tap to pair" }
         val v = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(kit.dp(16), kit.dp(14), kit.dp(16), kit.dp(14))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12))
         }
-        v.addView(kit.text(name, 17f, bold = true))
-        v.addView(kit.text("${typeName(type)}  -  $status", 13f, if (paired && online) Theme.OK else if (paired) Theme.MUTED else Theme.ACCENT))
+        v.addView(kit.badge(iconOf(type)))
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(14), 0, 0, 0) }
+        info.addView(kit.text(name, 17f, bold = true))
+        info.addView(kit.text("${typeName(type)}  -  $status", 13f, if (paired && online) Theme.OK else if (paired) Theme.MUTED else Theme.ACCENT))
+        v.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
         kit.clickable(v, 16) {
             if (dev == null) return@clickable
             if (!paired) startPair(dev) else showTab(1)

@@ -259,14 +259,20 @@ class PlayerActivity : Activity() {
             player.setEventListener(MediaPlayer.EventListener { e ->
                 runOnUiThread {
                     when (e.type) {
-                        MediaPlayer.Event.LengthChanged -> { length = e.lengthChanged; seek.max = (length / 1000).toInt() }
+                        MediaPlayer.Event.LengthChanged -> {
+                            length = e.lengthChanged; seek.max = (length / 1000).toInt()
+                            val at = getSharedPreferences("resume", MODE_PRIVATE).getLong(resumeKey(), 0L)
+                            if (!resumed && at > 5000 && at < length - 15000) { player.time = at; say("Continuing from " + fmt(at)) }
+                            resumed = true
+                        }
                         MediaPlayer.Event.TimeChanged -> if (!userSeeking && length > 0) {
+                            if (e.timeChanged - lastSaved > 5000 || e.timeChanged < lastSaved) { lastSaved = e.timeChanged; saveResume(e.timeChanged) }
                             seek.progress = (e.timeChanged / 1000).toInt()
                             timeText.text = fmt(e.timeChanged) + " / " + fmt(length)
                         }
                         MediaPlayer.Event.Playing -> playBtn.text = "Pause"
                         MediaPlayer.Event.Paused -> playBtn.text = "Play"
-                        MediaPlayer.Event.EndReached -> finish()
+                        MediaPlayer.Event.EndReached -> { saveResume(0); finish() }
                         MediaPlayer.Event.EncounteredError -> {
                             Toast.makeText(this, "Cannot play this file", Toast.LENGTH_LONG).show()
                             finish()
@@ -286,6 +292,13 @@ class PlayerActivity : Activity() {
             Toast.makeText(this, "Player could not start on this device", Toast.LENGTH_LONG).show()
             finish()
         }
+    }
+
+    private var resumed = false
+    private var lastSaved = 0L
+    private fun resumeKey() = (intent.getStringExtra("url") ?: "").substringBefore("&pid=")
+    private fun saveResume(t: Long) {
+        getSharedPreferences("resume", MODE_PRIVATE).edit().putLong(resumeKey(), t).apply()
     }
 
     private fun toggle() {

@@ -32,6 +32,15 @@ object Theme {
     var CYAN = ACCENT // old name
     var GREEN = OK
 
+    /** A second colour next to the accent, used for gradients on buttons and switches. */
+    fun accent2(): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(ACCENT, hsv)
+        hsv[0] = (hsv[0] + 28f) % 360f
+        hsv[2] = Math.max(0.55f, hsv[2] * 0.82f)
+        return Color.HSVToColor(hsv)
+    }
+
     val accents = linkedMapOf(
         "cyan" to "#22D3EE", "green" to "#22C55E", "violet" to "#8B5CF6", "orange" to "#F59E0B", "blue" to "#3B82F6"
     )
@@ -75,6 +84,11 @@ class Kit(val ctx: Context, val scale: Float) {
         setStroke(dp(strokeDp).coerceAtLeast(1), stroke)
     }
 
+    fun gradient(radius: Int, stroke: Int = 0, strokeColor: Int = 0) = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Theme.ACCENT, Theme.accent2())).apply {
+        cornerRadius = dp(radius).toFloat()
+        if (stroke > 0) setStroke(dp(stroke), strokeColor)
+    }
+
     fun box(focused: Boolean, radius: Int = 16) =
         shape(Theme.CARD, if (focused) Theme.ACCENT else Theme.LINE, if (focused) 3 else 1, radius)
 
@@ -82,12 +96,18 @@ class Kit(val ctx: Context, val scale: Float) {
     fun clickable(v: View, radius: Int = 14, primary: Boolean = false, onClick: () -> Unit): View {
         v.isFocusable = true
         v.isClickable = true
-        val fill = if (primary) Theme.ACCENT else Theme.CARD
-        val fillPressed = if (primary) Theme.ACCENT else Theme.CARD2
+        val fill = Theme.CARD
+        val fillPressed = Theme.CARD2
         v.background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), shape(fill, Theme.TEXT, 3, radius))
-            addState(intArrayOf(android.R.attr.state_pressed), shape(fillPressed, Theme.ACCENT, 2, radius))
-            addState(intArrayOf(), shape(fill, if (primary) Theme.ACCENT else Theme.LINE, 1, radius))
+            if (primary) {
+                addState(intArrayOf(android.R.attr.state_focused), gradient(radius, 3, Theme.TEXT))
+                addState(intArrayOf(android.R.attr.state_pressed), gradient(radius, 2, Theme.TEXT))
+                addState(intArrayOf(), gradient(radius))
+            } else {
+                addState(intArrayOf(android.R.attr.state_focused), shape(fill, Theme.ACCENT, 3, radius))
+                addState(intArrayOf(android.R.attr.state_pressed), shape(fillPressed, Theme.ACCENT, 2, radius))
+                addState(intArrayOf(), shape(fill, Theme.LINE, 1, radius))
+            }
         }
         v.setOnClickListener { onClick() }
         return v
@@ -115,7 +135,17 @@ class Kit(val ctx: Context, val scale: Float) {
         background = shape(Theme.CARD, Theme.LINE, 1, 16)
     }
 
-    fun section(label: String): TextView = text(label.uppercase(), 11f, Theme.MUTED, true).apply { letterSpacing = 0.1f }
+    fun section(label: String): TextView = text(label.uppercase(), 11f, Theme.ACCENT, true).apply { letterSpacing = 0.12f }
+
+    fun icon(kind: String, sizeDp: Int, color: Int = Theme.ACCENT): View =
+        IconView(ctx, kind, color).apply { layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)) }
+
+    /** A rounded square holding an icon, used on device and action cards. */
+    fun badge(kind: String, sizeDp: Int = 46): View = android.widget.FrameLayout(ctx).apply {
+        background = shape(Theme.CARD2, Theme.LINE, 1, 14)
+        addView(IconView(ctx, kind, Theme.ACCENT), android.widget.FrameLayout.LayoutParams(dp(sizeDp - 18), dp(sizeDp - 18), Gravity.CENTER))
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+    }
 
     fun chip(label: String, selected: Boolean, onClick: () -> Unit): TextView {
         val t = text(label, 14f, if (selected) Theme.ON else Theme.TEXT, true).apply {
@@ -137,17 +167,11 @@ class Kit(val ctx: Context, val scale: Float) {
         col.addView(text(label, 16f, bold = true))
         if (sub.isNotEmpty()) col.addView(text(sub, 12f, Theme.MUTED))
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val knob = text(if (state) "ON" else "OFF", 12f, if (state) Theme.ON else Theme.MUTED, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(14), dp(6), dp(14), dp(6))
-            background = shape(if (state) Theme.ACCENT else Theme.CARD2, Theme.LINE, 1, 14)
-        }
-        row.addView(knob)
+        val toggle = ToggleView(ctx, state, ctx.resources.displayMetrics.density * scale)
+        row.addView(toggle)
         clickable(row, 14) {
             state = !state
-            knob.text = if (state) "ON" else "OFF"
-            knob.setTextColor(if (state) Theme.ON else Theme.MUTED)
-            knob.background = shape(if (state) Theme.ACCENT else Theme.CARD2, Theme.LINE, 1, 14)
+            toggle.isOn = state
             onChange(state)
         }
         return row
