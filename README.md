@@ -28,17 +28,17 @@ Everything travels inside your home network. There is no server, no sign-in and 
 
 ## Get it
 
-Download from the **Releases** page:
+<p align="center">
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-Setup.exe"><b>Windows installer</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-phone.apk"><b>Android phone</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-tv.apk"><b>Android TV</b></a>
+</p>
 
-| File | For |
-|---|---|
-| `SyncDecK-phone.apk` | Android phone or tablet (Android 5.1 and newer) |
-| `SyncDecK-tv.apk` | Android TV (Android 5.1 and newer) |
-| `SyncDecK.exe` | Windows 10 / 11 |
+These links always give the newest version. After the first install the apps update themselves.
 
-**Windows:** run `SyncDecK.exe`. Allow it on private networks when Windows asks. It sits in the tray; click the icon to open the dashboard.
+**Windows:** run `SyncDecK-Setup.exe` and follow the steps. It sits in the tray; click the icon to open the dashboard. Allow it on private networks when Windows asks.
 
-**Android:** open the APK and allow installs from your file manager or browser. If Play Protect warns about an app it does not know, choose *More details* then *Install anyway*. The app is open source and signed with a fixed key.
+**Android:** open the APK. If Play Protect warns about an app it does not know, choose *More details* then *Install anyway*. The app is open source.
 
 ## Use it
 
@@ -52,7 +52,7 @@ Download from the **Releases** page:
 - Phone to PC control is full. Phone to Android TV needs the TV app's *SyncDecK TV Remote* turned on in the TV's Accessibility settings. A phone cannot press keys on another phone.
 - Changing brightness on Android needs *Modify system settings* allowed once (Settings, then Allow brightness control).
 - The game pad sends keyboard and mouse input. Games that only accept a real controller need a virtual controller driver, which is not included yet.
-- In-app update check works when the repository's releases are public.
+- Updates install from inside the apps. On Android you tap *Update now* once and confirm Android's install screen.
 
 ## Build it yourself
 
