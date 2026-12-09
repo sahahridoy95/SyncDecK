@@ -442,3 +442,10 @@ func osKill(id string) bool {
 	_, err := psRun("(Get-Process -Id " + id + ").CloseMainWindow() | Out-Null")
 	return err == nil
 }
+
+// osRunInstaller starts the Setup program quietly; it closes this app, installs and starts it again.
+func osRunInstaller(path string) error {
+	c := exec.Command(path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS")
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return c.Start()
+}

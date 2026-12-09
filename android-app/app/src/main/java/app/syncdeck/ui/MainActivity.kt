@@ -21,6 +21,7 @@ import app.syncdeck.core.Device
 import app.syncdeck.core.Engine
 import app.syncdeck.core.ScreenFeed
 import app.syncdeck.core.ScreenService
+import app.syncdeck.core.Updater
 import app.syncdeck.core.SyncService
 import org.json.JSONObject
 
@@ -45,6 +46,8 @@ class MainActivity : Activity() {
     private var shareBtn: TextView? = null
     private var lastSig = ""
     private var themeSig = ""
+    private var updateBox: LinearLayout? = null
+    private var updateInfo: Updater.Info? = null
 
     private val tick = object : Runnable {
         override fun run() {
@@ -98,6 +101,43 @@ class MainActivity : Activity() {
         SyncService.start(this)
         lastSig = ""
         handler.post(tick)
+        checkForUpdate()
+    }
+
+    /** Looks for a newer version at most every 6 hours, quietly in the background. */
+    private fun checkForUpdate() {
+        val prefs = getSharedPreferences("upd", MODE_PRIVATE)
+        if (System.currentTimeMillis() - prefs.getLong("last", 0L) < 6 * 3600_000L && updateInfo == null) return
+        if (updateInfo != null) { showUpdate(); return }
+        prefs.edit().putLong("last", System.currentTimeMillis()).apply()
+        Thread {
+            val i = Updater.fetch()
+            if (Updater.isNewer(i)) runOnUiThread { updateInfo = i; showUpdate() }
+        }.start()
+    }
+
+    private fun showUpdate() {
+        val box = updateBox ?: return
+        val i = updateInfo ?: return
+        box.removeAllViews()
+        box.visibility = View.VISIBLE
+        box.addView(kit.text("A new version is ready", 16f, bold = true))
+        box.addView(kit.text("Update takes a few seconds. Your pairings stay.", 13f, Theme.MUTED))
+        val b = kit.button("Update now", true) {}
+        b.setOnClickListener {
+            b.text = "Downloading..."
+            b.isEnabled = false
+            Thread {
+                val f = Updater.download(this, i)
+                runOnUiThread {
+                    b.isEnabled = true
+                    if (f == null) { b.text = "Failed. Tap to try again"; return@runOnUiThread }
+                    b.text = "Install"
+                    if (!Updater.install(this, f)) Toast.makeText(this, "Allow installs from SyncDecK, then tap Install again", Toast.LENGTH_LONG).show()
+                }
+            }.start()
+        }
+        box.addView(b, kit.lp(top = 10))
     }
 
     override fun onPause() {
@@ -116,7 +156,7 @@ class MainActivity : Activity() {
         tab = i
         lastTab = i
         lastSig = ""
-        banner = null; offCard = null; devicesBox = null; transfersBox = null; shareBtn = null
+        banner = null; updateBox = null; offCard = null; devicesBox = null; transfersBox = null; shareBtn = null
         tabBar.removeAllViews()
         val names = listOf("Devices", "Library", "Control", "Settings")
         for ((n, label) in names.withIndex()) {
@@ -161,6 +201,8 @@ class MainActivity : Activity() {
 
     private fun devicesPage(): View {
         val (scroll, root) = page("Devices", engine.self.name)
+        updateBox = kit.card().apply { visibility = View.GONE }
+        root.addView(updateBox, kit.lp(top = 14))
         banner = kit.text("", 16f, Theme.ACCENT, true).apply {
             gravity = Gravity.CENTER
             setPadding(kit.dp(14), kit.dp(14), kit.dp(14), kit.dp(14))

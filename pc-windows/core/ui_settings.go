@@ -5,11 +5,13 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 )
 
-// Version is set at build time (see the GitHub Actions workflow).
-var Version = "dev"
+// Version and Build are set at build time (see the GitHub Actions workflow).
+var (
+	Version = "dev"
+	Build   = "0"
+)
 
 const (
 	repoOwner = "sahahridoy95"
@@ -121,29 +123,4 @@ func (a *App) uiScreenURL(w http.ResponseWriter, r *http.Request) {
 	}
 	q := url.Values{"pid": {a.Self.ID}, "tok": {a.Cfg.PeerToken(dev.ID)}}
 	writeJSON(w, 200, map[string]any{"ok": true, "url": devURL(dev, "/api/screen", q)})
-}
-
-// uiUpdate asks GitHub whether a newer release exists.
-func (a *App) uiUpdate(w http.ResponseWriter, r *http.Request) {
-	req, _ := http.NewRequest("GET", "https://api.github.com/repos/"+repoOwner+"/"+repoName+"/releases/latest", nil)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	c := &http.Client{Timeout: 8 * time.Second}
-	resp, err := c.Do(req)
-	if err != nil {
-		writeJSON(w, 200, map[string]any{"ok": false, "error": "No internet, cannot check right now"})
-		return
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		writeJSON(w, 200, map[string]any{"ok": false, "error": "Cannot see releases (the repository may be private)"})
-		return
-	}
-	var rel struct {
-		Tag  string `json:"tag_name"`
-		URL  string `json:"html_url"`
-		Name string `json:"name"`
-	}
-	_ = json.NewDecoder(resp.Body).Decode(&rel)
-	writeJSON(w, 200, map[string]any{"ok": true, "current": Version, "latest": rel.Tag, "url": rel.URL,
-		"newer": rel.Tag != "" && strings.TrimPrefix(rel.Tag, "v") != strings.TrimPrefix(Version, "v")})
 }

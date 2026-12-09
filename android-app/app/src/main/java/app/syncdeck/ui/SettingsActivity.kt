@@ -15,9 +15,7 @@ import app.syncdeck.BuildConfig
 import app.syncdeck.core.Engine
 import app.syncdeck.core.ScreenService
 import app.syncdeck.core.SyncService
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import app.syncdeck.core.Updater
 
 /** The settings screen. Used inside the Settings tab of the home screen. */
 class SettingsPage(private val act: Activity, private val kit: Kit, private val engine: Engine, private val onLookChanged: () -> Unit) {
@@ -111,7 +109,7 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
         val about = kit.card()
         about.addView(kit.text("SyncDecK", 18f, bold = true))
         about.addView(kit.text("Free and open source. No cloud. Your devices talk over your own Wi-Fi.", 13f, Theme.MUTED))
-        about.addView(kit.text("Version  " + BuildConfig.VERSION_NAME, 14f), kit.lp(top = 12))
+        about.addView(kit.text("Version  " + BuildConfig.VERSION_NAME + " (build " + BuildConfig.VERSION_CODE + ")", 14f), kit.lp(top = 12))
         about.addView(kit.text("Developer  Hridoy Saha", 14f))
         about.addView(kit.text("Made with  Claude and GitHub", 14f))
         val result = kit.text("", 13f, Theme.MUTED)
@@ -132,31 +130,25 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
     private fun checkUpdate(out: TextView) {
         out.text = "Checking..."
         Thread {
-            var msg: String
-            var url: String? = null
-            try {
-                val c = URL("https://api.github.com/repos/sahahridoy95/SyncDecK/releases/latest").openConnection() as HttpURLConnection
-                c.connectTimeout = 6000
-                c.readTimeout = 6000
-                c.setRequestProperty("Accept", "application/vnd.github+json")
-                if (c.responseCode == 200) {
-                    val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                    val tag = j.optString("tag_name")
-                    url = j.optString("html_url")
-                    msg = if (tag.trimStart('v') != BuildConfig.VERSION_NAME.trimStart('v')) "New version $tag is available." else "You have the latest version."
-                } else {
-                    msg = "Cannot see releases (the repository may be private)."
-                }
-                c.disconnect()
-            } catch (e: Exception) {
-                msg = "No internet. Cannot check right now."
-            }
+            val i = Updater.fetch()
             act.runOnUiThread {
-                out.text = msg
-                if (url != null && msg.startsWith("New")) {
-                    out.text = "$msg Tap here to open the download page."
-                    out.setTextColor(Theme.ACCENT)
-                    out.setOnClickListener { try { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {} }
+                when {
+                    i == null -> out.text = "No internet. Cannot check right now."
+                    !Updater.isNewer(i) -> out.text = "You have the latest version."
+                    else -> {
+                        out.text = "A new version is ready. Tap here to install it."
+                        out.setTextColor(Theme.ACCENT)
+                        out.setOnClickListener {
+                            out.text = "Downloading..."
+                            Thread {
+                                val f = Updater.download(act, i)
+                                act.runOnUiThread {
+                                    if (f == null) out.text = "Download failed. Tap to try again."
+                                    else if (!Updater.install(act, f)) out.text = "Allow installs from SyncDecK, then tap here again."
+                                }
+                            }.start()
+                        }
+                    }
                 }
             }
         }.start()

@@ -23,6 +23,7 @@ type Config struct {
 	path       string
 	DeviceID   string          `json:"deviceId"`
 	DeviceName string          `json:"deviceName"`
+	AutoBuild  int             `json:"autoBuild"`
 	Peers      map[string]Peer `json:"peers"`
 	// SpeedCap: "auto", "10", "25" or "unlimited" (applied in Milestone 2).
 	SpeedCap string `json:"speedCap"`
@@ -159,4 +160,11 @@ func (c *Config) GetSpeedCap() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.SpeedCap
+}
+
+// LastAutoBuild is the newest build the app already tried to install by itself.
+func (c *Config) LastAutoBuild() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.AutoBuild
 }

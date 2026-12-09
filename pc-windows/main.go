@@ -15,5 +15,6 @@ func main() {
 	if err := app.Start(); err != nil {
 		log.Fatal("SyncDecK is probably already running: ", err)
 	}
+	app.StartUpdater() // installs a newer version by itself, once, at start-up
 	run(app) // tray on Windows; console on other systems (for testing)
 }

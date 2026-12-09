@@ -3,12 +3,8 @@ name: Build SyncDecK
 on:
   push:
     branches: [main]
-    tags: ['v*', '[0-9]*']
+    paths-ignore: ['**.md', 'docs/**', 'brand/**']
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Existing release tag to attach the APK and exe to (example 0.1.0)'
-        required: false
 
 permissions:
   contents: write
@@ -27,9 +23,7 @@ jobs:
           gradle-version: '8.7'
       - name: Set version
         run: |
-          T="${{ inputs.tag }}"
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then T="$GITHUB_REF_NAME"; fi
-          if [[ -n "$T" ]]; then V="${T#v}"; else V="0.0.${GITHUB_RUN_NUMBER}-dev"; fi
+          V=$(date -u +%Y.%-m.%-d)
           echo "APP_VERSION=$V" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
       - name: Restore signing key
@@ -78,15 +72,11 @@ jobs:
       - run: go test ./...
       - name: Build SyncDecK.exe
         run: |
-          T="${{ inputs.tag }}"
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then T="$GITHUB_REF_NAME"; fi
-          if [[ -n "$T" ]]; then V="${T#v}"; else V="0.0.${GITHUB_RUN_NUMBER}-dev"; fi
-          go build -ldflags "-H=windowsgui -s -w -X syncdeck/core.Version=$V" -o SyncDecK.exe .
+          V=$(date -u +%Y.%-m.%-d)
+          go build -ldflags "-H=windowsgui -s -w -X syncdeck/core.Version=$V -X syncdeck/core.Build=$GITHUB_RUN_NUMBER" -o SyncDecK.exe .
       - name: Build Setup.exe installer
         run: |
-          T="${{ inputs.tag }}"
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then T="$GITHUB_REF_NAME"; fi
-          if [[ -n "$T" ]]; then V="${T#v}"; else V="0.0.${GITHUB_RUN_NUMBER}"; fi
+          V="$(date -u +%Y.%-m.%-d).$GITHUB_RUN_NUMBER"
           choco install innosetup -y --no-progress
           "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "//DVersion=$V" installer.iss
       - uses: actions/upload-artifact@v4
@@ -97,7 +87,6 @@ jobs:
             pc-windows/SyncDecK-Setup.exe
 
   release:
-    if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
@@ -105,12 +94,21 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
+      - name: Publish the "latest" release (replaced automatically on every build)
+        uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag || github.ref_name }}
+          tag_name: latest
+          name: SyncDecK (latest)
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          overwrite_files: true
+          body: |
+            build=${{ github.run_number }}
+
+            Always the newest version. The apps update themselves from here.
+            Phone: SyncDecK-phone.apk. TV: SyncDecK-tv.apk. Windows: SyncDecK-Setup.exe.
           files: |
             dist/SyncDecK-phone.apk
             dist/SyncDecK-tv.apk
-            dist/SyncDecK.exe
             dist/SyncDecK-Setup.exe
-          generate_release_notes: true
+            dist/SyncDecK.exe
