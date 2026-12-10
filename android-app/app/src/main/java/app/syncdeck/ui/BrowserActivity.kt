@@ -116,6 +116,9 @@ class BrowserActivity : Activity() {
             return
         }
         title.text = "$devName  /  $path"
+        if (canEdit()) list.addView(row("+  New folder", "") {
+            input("New folder") { n -> fileOp("mkdir", path, n) }
+        })
         val arr = j.optJSONArray("entries")
         if (arr == null || arr.length() == 0) status.text = "Empty folder"
         for (i in 0 until (arr?.length() ?: 0)) {
@@ -123,12 +126,61 @@ class BrowserActivity : Activity() {
             val name = e.optString("name")
             val rel = if (path.isEmpty()) name else "$path/$name"
             if (e.optBoolean("dir")) {
-                list.addView(row(name, "") { path = rel; load() })
+                list.addView(row(name, "") { path = rel; load() }.also { v ->
+                    if (canEdit()) v.setOnLongClickListener { editDialog(name, rel, true); true }
+                })
             } else if (matches(name)) {
                 list.addView(row(name, Kit.size(e.optLong("size"))) { fileDialog(name, rel) })
             }
         }
         if (list.childCount > 0) list.getChildAt(0).requestFocus()
+    }
+
+    private fun canEdit() = dev()?.type == "pc"
+
+    private fun fileOp(op: String, rel: String, to: String = "") {
+        val d = dev() ?: return
+        Thread {
+            val r = try { engine.ctl(d, JSONObject().put("a", "fileop").put("id", share).put("p", rel).put("k", op).put("t", to)) }
+            catch (e: Exception) { JSONObject().put("ok", false).put("error", "Cannot reach device") }
+            runOnUiThread {
+                if (!r.optBoolean("ok", true)) Toast.makeText(this, r.optString("error", "Failed"), Toast.LENGTH_LONG).show()
+                load()
+            }
+        }.start()
+    }
+
+    private fun input(title: String, preset: String = "", go: (String) -> Unit) {
+        val et = android.widget.EditText(this).apply { setText(preset); setSingleLine() }
+        android.app.AlertDialog.Builder(this).setTitle(title).setView(et)
+            .setPositiveButton("OK") { _, _ -> go(et.text.toString().trim()) }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun editDialog(name: String, rel: String, isDir: Boolean) {
+        android.app.AlertDialog.Builder(this).setTitle(name)
+            .setItems(arrayOf("Rename", "Delete")) { _, i ->
+                if (i == 0) input("Rename", name) { n -> if (n.isNotEmpty()) fileOp("rename", rel, n) }
+                else android.app.AlertDialog.Builder(this).setMessage((if (isDir) "Delete folder and everything in it?\n" else "Delete this file?\n") + name)
+                    .setPositiveButton("Delete") { _, _ -> fileOp("delete", rel) }.setNegativeButton("Cancel", null).show()
+            }.show()
+    }
+
+    /** The media files after this one in the same folder, so the next one can start by itself. */
+    private fun queueAfter(d: Device, name: String): Pair<ArrayList<String>, ArrayList<String>> {
+        val urls = ArrayList<String>(); val titles = ArrayList<String>()
+        val arr = last?.optJSONArray("entries") ?: return Pair(urls, titles)
+        val wantAudio = audioRe.matches(name)
+        var seen = false
+        for (i in 0 until arr.length()) {
+            val e = arr.getJSONObject(i)
+            val n = e.optString("name")
+            if (e.optBoolean("dir")) continue
+            if (n == name) { seen = true; continue }
+            if (seen && Kit.isMedia(n) && audioRe.matches(n) == wantAudio) {
+                urls.add(engine.streamUrl(d, share, if (path.isEmpty()) n else "$path/$n")); titles.add(n)
+            }
+        }
+        return Pair(urls, titles)
     }
 
     private val audioRe = Regex(".*\\.(mp3|m4a|aac|flac|wav|ogg|opus)$", RegexOption.IGNORE_CASE)
@@ -169,7 +221,9 @@ class BrowserActivity : Activity() {
             col.addView(b, LinearLayout.LayoutParams(kit.dp(260), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(10) })
         }
         if (Kit.isMedia(name)) btn("Play now (no download)") {
+            val q = queueAfter(d, name)
             startActivity(Intent(this, PlayerActivity::class.java)
+                .putStringArrayListExtra("queue", q.first).putStringArrayListExtra("queueTitles", q.second)
                 .putExtra("url", engine.streamUrl(d, share, rel))
                 .putExtra("title", name)
                 .putExtra("sub", findSubtitle(d, name, rel)))
@@ -184,6 +238,7 @@ class BrowserActivity : Activity() {
             engine.download(d, share, rel, name)
             Toast.makeText(this, "Download started — see Transfers on the home screen", Toast.LENGTH_LONG).show()
         }
+        if (canEdit()) btn("Rename / Delete") { editDialog(name, rel, false) }
         btn("Cancel") {}
         dialog.setContentView(col)
         dialog.show()

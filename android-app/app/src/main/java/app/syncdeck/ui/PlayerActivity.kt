@@ -47,6 +47,7 @@ class PlayerActivity : Activity() {
     private lateinit var playBtn: TextView
     private lateinit var audio: AudioManager
     private var started = false
+    private var titleView: TextView? = null
     private var length = 0L
     private var hideAt = 0L
     private var userSeeking = false
@@ -84,8 +85,12 @@ class PlayerActivity : Activity() {
             setPadding(kit.dp(16), kit.dp(10), kit.dp(16), kit.dp(10))
         }
         top.addView(kit.button("Back") { finish() }, LinearLayout.LayoutParams(-2, -2))
-        top.addView(kit.text("  " + (intent.getStringExtra("title") ?: ""), 15f, 0xFFFFFFFF.toInt(), true),
-            LinearLayout.LayoutParams(0, -2, 1f))
+        curTitle = intent.getStringExtra("title")
+        curUrl = intent.getStringExtra("url")
+        queueUrls = intent.getStringArrayListExtra("queue") ?: ArrayList()
+        queueTitles = intent.getStringArrayListExtra("queueTitles") ?: ArrayList()
+        titleView = kit.text("  " + (curTitle ?: ""), 15f, 0xFFFFFFFF.toInt(), true)
+        top.addView(titleView, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
         overlay = LinearLayout(this).apply {
@@ -109,6 +114,7 @@ class PlayerActivity : Activity() {
         bar.addView(playBtn, kit.weight(4, 4))
         bar.addView(kit.button("-10 s") { jump(-10000) }, kit.weight(4, 4))
         bar.addView(kit.button("+10 s") { jump(10000) }, kit.weight(4, 4))
+        if (queueUrls.isNotEmpty()) bar.addView(kit.button("Next") { playNext() }, kit.weight(4, 4))
         bar.addView(kit.button("Audio") { pickTrack(true) }, kit.weight(4, 4))
         bar.addView(kit.button("Sound fix") { cycleSound() }, kit.weight(4, 4))
         bar.addView(kit.button("Subtitles") { pickTrack(false) }, kit.weight(4, 4))
@@ -281,7 +287,7 @@ class PlayerActivity : Activity() {
 
     private fun startPlayback() {
         if (started) return
-        val url = intent.getStringExtra("url") ?: return finish()
+        val url = curUrl ?: intent.getStringExtra("url") ?: return finish()
         started = true
         soundMode = getSharedPreferences("player", MODE_PRIVATE).getInt("sound", if (Kit.isTv) 1 else 0)
         try {
@@ -307,7 +313,7 @@ class PlayerActivity : Activity() {
                         }
                         MediaPlayer.Event.Playing -> playBtn.text = "Pause"
                         MediaPlayer.Event.Paused -> playBtn.text = "Play"
-                        MediaPlayer.Event.EndReached -> { saveResume(0); finish() }
+                        MediaPlayer.Event.EndReached -> { saveResume(0); if (!playNext()) finish() }
                         MediaPlayer.Event.EncounteredError -> {
                             Toast.makeText(this, "Cannot play this file", Toast.LENGTH_LONG).show()
                             finish()
@@ -329,9 +335,30 @@ class PlayerActivity : Activity() {
         }
     }
 
+    private var queueUrls = ArrayList<String>()
+    private var queueTitles = ArrayList<String>()
+    private var curUrl: String? = null
+    private var curTitle: String? = null
+
+    /** Starts the next file of the folder by itself (next episode, next song). Returns false when there is none. */
+    private fun playNext(): Boolean {
+        if (queueUrls.isEmpty()) return false
+        curUrl = queueUrls.removeAt(0)
+        curTitle = queueTitles.removeAt(0)
+        intent.removeExtra("sub")
+        stopPlayer()
+        resumed = false; restartAt = 0L; lastSaved = 0L; length = 0
+        started = false
+        titleView?.text = "  " + curTitle
+        attach2()
+        return true
+    }
+
+    private fun isAudioFile() = Regex(".*\\.(mp3|m4a|aac|flac|wav|ogg|opus)$", RegexOption.IGNORE_CASE).matches(curTitle ?: "")
+
     private var resumed = false
     private var lastSaved = 0L
-    private fun resumeKey() = (intent.getStringExtra("url") ?: "").substringBefore("&pid=")
+    private fun resumeKey() = (curUrl ?: intent.getStringExtra("url") ?: "").substringBefore("&pid=")
     private fun saveResume(t: Long) {
         getSharedPreferences("resume", MODE_PRIVATE).edit().putLong(resumeKey(), t).apply()
     }
@@ -395,7 +422,7 @@ class PlayerActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        mp?.pause()
+        if (!isAudioFile()) mp?.pause()
     }
 
     override fun onDestroy() {

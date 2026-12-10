@@ -403,3 +403,30 @@ func (a *App) Send(dev Device, file string) error {
 	}()
 	return nil
 }
+
+// fileOp renames, deletes or creates a folder inside a shared folder. It can never touch the share root or anything outside it.
+func (a *App) fileOp(share, rel, op, to string) error {
+	clean := path.Clean("/" + strings.ReplaceAll(rel, "\\", "/"))
+	if clean == "/" {
+		return errors.New("not allowed")
+	}
+	full, err := a.Cfg.resolve(share, rel)
+	if err != nil {
+		return err
+	}
+	switch op {
+	case "delete":
+		return os.RemoveAll(full)
+	case "rename":
+		if to == "" || strings.ContainsAny(to, "/\\") || to == "." || to == ".." {
+			return errors.New("bad name")
+		}
+		return os.Rename(full, filepath.Join(filepath.Dir(full), to))
+	case "mkdir":
+		if to == "" || strings.ContainsAny(to, "/\\") || to == "." || to == ".." {
+			return errors.New("bad name")
+		}
+		return os.Mkdir(filepath.Join(full, to), 0o755)
+	}
+	return errors.New("unknown")
+}

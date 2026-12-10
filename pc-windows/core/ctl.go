@@ -70,6 +70,8 @@ type ctlReq struct {
 	V  float64 `json:"v"`
 	X  float64 `json:"x"`
 	Y  float64 `json:"y"`
+	P  string  `json:"p"`
+	T  string  `json:"t"`
 }
 
 // keyCombo presses keys like "ctrl+shift+esc": all down in order, then all up in reverse.
@@ -148,6 +150,11 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 		out["text"] = osClipGet()
 	case "clip.set":
 		osClipSet(q.S)
+	case "fileop":
+		if err := a.fileOp(q.ID, q.P, q.K, q.T); err != nil {
+			out["ok"] = false
+			out["error"] = err.Error()
+		}
 	case "apps":
 		out["apps"] = osApps()
 	case "launch":
