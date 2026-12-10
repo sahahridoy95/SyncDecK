@@ -47,6 +47,10 @@ jobs:
         run: |
           cp android-app/app/build/outputs/apk/mobile/release/app-mobile-release.apk SyncDecK-phone.apk
           cp android-app/app/build/outputs/apk/tv/release/app-tv-release.apk SyncDecK-tv.apk
+      - name: Show which key signed the APKs
+        run: |
+          AS=$(ls -d $ANDROID_HOME/build-tools/*/ | tail -1)apksigner
+          "$AS" verify --print-certs SyncDecK-phone.apk | grep "SHA-256"
       - uses: actions/upload-artifact@v4
         with:
           name: SyncDecK-android
@@ -111,4 +115,3 @@ jobs:
             dist/SyncDecK-phone.apk
             dist/SyncDecK-tv.apk
             dist/SyncDecK-Setup.exe
-            dist/SyncDecK.exe

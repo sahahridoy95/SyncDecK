@@ -59,6 +59,22 @@ class IconView(ctx: Context, private val kind: String, private val color: Int) :
                 rr(c, 6f, 2f, 18f, 22f, 5f); c.drawCircle(12f, 8.5f, 2.2f, p)
                 c.drawLine(9.5f, 15f, 14.5f, 15f, p); c.drawLine(9.5f, 18f, 14.5f, 18f, p)
             }
+            "check" -> { val pa = Path().apply { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) }; p.strokeWidth = 2.6f; c.drawPath(pa, p) }
+            "dot" -> c.drawCircle(12f, 12f, 5f, p)
+            "home" -> { val pa = Path().apply { moveTo(3f, 11f); lineTo(12f, 3.5f); lineTo(21f, 11f); moveTo(5.5f, 9.5f); lineTo(5.5f, 20f); lineTo(18.5f, 20f); lineTo(18.5f, 9.5f) }; c.drawPath(pa, p) }
+            "swap" -> { c.drawLine(4f, 8f, 19f, 8f, p); c.drawLine(15f, 4f, 19f, 8f, p); c.drawLine(15f, 12f, 19f, 8f, p)
+                c.drawLine(20f, 16f, 5f, 16f, p); c.drawLine(9f, 12f, 5f, 16f, p); c.drawLine(9f, 20f, 5f, 16f, p) }
+            "bell" -> { val pa = Path().apply { moveTo(6f, 17f); lineTo(6f, 10f); cubicTo(6f, 4f, 18f, 4f, 18f, 10f); lineTo(18f, 17f); lineTo(20f, 18f); lineTo(4f, 18f); close() }; c.drawPath(pa, p); c.drawLine(10f, 21f, 14f, 21f, p) }
+            "power" -> { c.drawArc(RectF(5f, 5f, 19f, 19f), -60f, 300f, false, p); c.drawLine(12f, 3f, 12f, 12f, p) }
+            "keys" -> { rr(c, 2f, 6f, 22f, 18f, 2f); for (i in 0 until 4) c.drawPoint(6f + i * 4f, 10f, p); c.drawLine(7f, 14.5f, 17f, 14.5f, p) }
+            "mouse" -> { rr(c, 6f, 2.5f, 18f, 21.5f, 6f); c.drawLine(12f, 2.5f, 12f, 10f, p); c.drawLine(6f, 10f, 18f, 10f, p) }
+            "apps" -> { for (x in 0..2) for (y in 0..2) rr(c, 4f + x * 6f, 4f + y * 6f, 7.5f + x * 6f, 7.5f + y * 6f, 1f) }
+            "sun" -> { c.drawCircle(12f, 12f, 4f, p); for (i in 0 until 8) { val a = Math.toRadians(i * 45.0)
+                c.drawLine(12f + 6.5f * Math.cos(a).toFloat(), 12f + 6.5f * Math.sin(a).toFloat(), 12f + 9f * Math.cos(a).toFloat(), 12f + 9f * Math.sin(a).toFloat(), p) } }
+            "volume" -> { val pa = Path().apply { moveTo(4f, 9f); lineTo(8f, 9f); lineTo(13f, 5f); lineTo(13f, 19f); lineTo(8f, 15f); lineTo(4f, 15f); close() }; c.drawPath(pa, p)
+                c.drawArc(RectF(12f, 8f, 18f, 16f), -60f, 120f, false, p); c.drawArc(RectF(12f, 5f, 21f, 19f), -60f, 120f, false, p) }
+            "back" -> { c.drawLine(15f, 5f, 8f, 12f, p); c.drawLine(8f, 12f, 15f, 19f, p) }
+            "image" -> { rr(c, 3f, 5f, 21f, 19f, 2f); c.drawCircle(9f, 10f, 1.6f, p); val pa = Path().apply { moveTo(4f, 17f); lineTo(10f, 12f); lineTo(14f, 15f); lineTo(21f, 9f) }; c.drawPath(pa, p) }
             "screen" -> {
                 rr(c, 2f, 4f, 22f, 17f, 2f)
                 val path = Path().apply { moveTo(10f, 8f); lineTo(15f, 10.5f); lineTo(10f, 13f); close() }

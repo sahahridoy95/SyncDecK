@@ -77,7 +77,7 @@ object Control {
                 }
                 "bright" -> {
                     if (Build.VERSION.SDK_INT >= 23 && !Settings.System.canWrite(ctx))
-                        return fail("Open SyncDecK Settings on this device and allow brightness control")
+                        return fail("Brightness is not allowed on that device")
                     val cr = ctx.contentResolver
                     val cur = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, 128) * 100 / 255
                     val target = if (q.has("n") && q.optInt("n", -1) >= 0) q.optInt("n") else cur + q.optInt("d", 0)
@@ -85,7 +85,7 @@ object Control {
                     Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, (target.coerceIn(1, 100) * 255 / 100))
                 }
                 "key", "keydown" -> {
-                    val inj = Inject.impl ?: return fail("This device cannot press keys. On a TV, install SyncDecK TV and allow its remote service.")
+                    val inj = Inject.impl ?: return fail("Turn on SyncDecK TV Remote on that TV (Settings, Accessibility)")
                     if (!inj.key(q.optString("k"))) return fail("That key did nothing")
                 }
                 "tap" -> {

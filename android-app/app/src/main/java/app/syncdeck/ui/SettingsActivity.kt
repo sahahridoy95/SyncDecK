@@ -34,8 +34,26 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
         look.addView(modes, kit.lp(top = 6))
         look.addView(kit.text("Colour", 13f, Theme.MUTED), kit.lp(top = 12))
         val cols = LinearLayout(act)
-        for ((k, _) in Theme.accents) {
-            cols.addView(kit.chip(k.replaceFirstChar { it.uppercase() }, cfg().accent == k) { cfg().accent = k; onLookChanged() }, kit.weight(2, 2))
+        for ((k, hex) in Theme.accents) {
+            val sel = cfg().accent == k
+            val dot = TextView(act).apply {
+                gravity = android.view.Gravity.CENTER
+                text = if (sel) "\u2713" else ""
+                setTextColor(android.graphics.Color.WHITE)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18f * kit.scale)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                val g = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(android.graphics.Color.parseColor(hex))
+                    setStroke(kit.dp(if (sel) 3 else 1), if (sel) Theme.TEXT else Theme.LINE)
+                }
+                background = g
+                isFocusable = true
+                isClickable = true
+                setOnFocusChangeListener { _, f -> g.setStroke(kit.dp(if (f || sel) 3 else 1), if (f || sel) Theme.TEXT else Theme.LINE) }
+                setOnClickListener { cfg().accent = k; onLookChanged() }
+            }
+            cols.addView(dot, LinearLayout.LayoutParams(kit.dp(44), kit.dp(44)).apply { setMargins(kit.dp(4), 0, kit.dp(8), 0) })
         }
         look.addView(cols, kit.lp(top = 6))
         root.addView(look)
@@ -83,26 +101,27 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
         speed.addView(caps, kit.lp(top = 8))
         root.addView(speed)
 
-        root.addView(kit.section("This device can be controlled"), kit.lp(top = 22, bottom = 8))
+        root.addView(kit.section("Allow"), kit.lp(top = 22, bottom = 8))
         val perm = kit.card()
-        perm.addView(kit.text("Lets paired devices change volume and brightness here.", 13f, Theme.MUTED))
-        if (Build.VERSION.SDK_INT >= 23) {
-            perm.addView(kit.button("Allow brightness control") {
-                try {
-                    act.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + act.packageName)))
-                } catch (_: Exception) {
-                    Toast.makeText(act, "Not available on this device", Toast.LENGTH_SHORT).show()
-                }
-            }, kit.lp(top = 10))
+        if (!BuildConfig.TV && Build.VERSION.SDK_INT >= 23) {
+            val ok = Settings.System.canWrite(act)
+            perm.addView(permRow("Brightness control", ok) {
+                try { act.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + act.packageName))) }
+                catch (_: Exception) { openAppInfo() }
+            })
         }
         if (BuildConfig.TV) {
-            perm.addView(kit.text("To press arrows, OK, Back and Home on this TV from a phone or PC, turn on SyncDecK TV Remote in Accessibility.", 13f, Theme.MUTED), kit.lp(top = 12))
-            perm.addView(kit.button("Open accessibility settings") {
-                try { act.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {
-                    Toast.makeText(act, "Open Settings, then Accessibility, on the TV", Toast.LENGTH_LONG).show()
-                }
-            }, kit.lp(top = 8))
+            perm.addView(permRow("TV remote service", app.syncdeck.core.Inject.impl != null || accessOn()) {
+                try { act.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) { openAppInfo() }
+            })
         }
+        if (Build.VERSION.SDK_INT >= 26) {
+            perm.addView(permRow("Install updates", act.packageManager.canRequestPackageInstalls()) {
+                try { act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.packageName))) }
+                catch (_: Exception) { openAppInfo() }
+            })
+        }
+        perm.addView(permRow("Files and notifications", true, "Open") { openAppInfo() })
         root.addView(perm)
 
         root.addView(kit.section("About"), kit.lp(top = 22, bottom = 8))
@@ -127,6 +146,24 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
         return scroll
     }
 
+    private fun accessOn(): Boolean = try {
+        (Settings.Secure.getString(act.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").contains(act.packageName)
+    } catch (_: Exception) { false }
+
+    private fun openAppInfo() {
+        try { act.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.packageName))) }
+        catch (_: Exception) { Toast.makeText(act, "Open Settings > Apps > SyncDecK", Toast.LENGTH_LONG).show() }
+    }
+
+    /** One line: name, a green tick or a grey dot, and a button that opens the right Android screen. */
+    private fun permRow(label: String, on: Boolean, btn: String = "Allow", open: () -> Unit): View {
+        val r = LinearLayout(act).apply { gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0, kit.dp(6), 0, kit.dp(6)) }
+        r.addView(kit.icon(if (on) "check" else "dot", 20, if (on) Theme.OK else Theme.MUTED))
+        r.addView(kit.text(label, 15f, bold = true).apply { setPadding(kit.dp(10), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(kit.button(if (on) "Open" else btn, !on) { open() }.apply { setPadding(kit.dp(18), kit.dp(8), kit.dp(18), kit.dp(8)) })
+        return r
+    }
+
     private fun checkUpdate(out: TextView) {
         out.text = "Checking..."
         Thread {
@@ -138,16 +175,7 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
                     else -> {
                         out.text = "A new version is ready. Tap here to install it."
                         out.setTextColor(Theme.ACCENT)
-                        out.setOnClickListener {
-                            out.text = "Downloading..."
-                            Thread {
-                                val f = Updater.download(act, i)
-                                act.runOnUiThread {
-                                    if (f == null) out.text = "Download failed. Tap to try again."
-                                    else if (!Updater.install(act, f)) out.text = "Allow installs from SyncDecK, then tap here again."
-                                }
-                            }.start()
-                        }
+                        out.setOnClickListener { Updater.run(act, i) { out.text = it } }
                     }
                 }
             }
@@ -159,7 +187,7 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
 class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        startActivity(Intent(this, MainActivity::class.java).putExtra("tab", 3))
+        startActivity(Intent(this, MainActivity::class.java).putExtra("tab", 2))
         finish()
     }
 }

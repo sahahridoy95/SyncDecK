@@ -110,6 +110,7 @@ class PlayerActivity : Activity() {
         bar.addView(kit.button("-10 s") { jump(-10000) }, kit.weight(4, 4))
         bar.addView(kit.button("+10 s") { jump(10000) }, kit.weight(4, 4))
         bar.addView(kit.button("Audio") { pickTrack(true) }, kit.weight(4, 4))
+        bar.addView(kit.button("Sound fix") { cycleSound() }, kit.weight(4, 4))
         bar.addView(kit.button("Subtitles") { pickTrack(false) }, kit.weight(4, 4))
         bar.addView(kit.button("Speed 1x") {}.also { b ->
             b.setOnClickListener {
@@ -246,12 +247,46 @@ class PlayerActivity : Activity() {
         if (fitFill) p.setAspectRatio(surface.width.toString() + ":" + surface.height) else p.setAspectRatio(null)
     }
 
+    /** 0 = automatic, 1 = stereo through OpenSL ES (works on TVs whose chip cannot play 5.1 / E-AC3 / DTS directly). */
+    private var soundMode = 0
+    private var restartAt = 0L
+
+    private fun cycleSound() {
+        val p = mp
+        val at = p?.time ?: 0L
+        soundMode = (soundMode + 1) % 2
+        getSharedPreferences("player", MODE_PRIVATE).edit().putInt("sound", soundMode).apply()
+        say(if (soundMode == 0) "Sound: automatic" else "Sound: stereo safe mode")
+        stopPlayer()
+        resumed = false
+        restartAt = at
+        started = false
+        attach2()
+    }
+
+    private fun attach2() { ui.postDelayed({ startPlayback() }, 300) }
+
+    private fun stopPlayer() {
+        try {
+            mp?.setEventListener(null)
+            mp?.stop()
+            mp?.vlcVout?.detachViews()
+            mp?.release()
+            vlc?.release()
+        } catch (_: Throwable) {
+        }
+        mp = null
+        vlc = null
+    }
+
     private fun startPlayback() {
         if (started) return
         val url = intent.getStringExtra("url") ?: return finish()
         started = true
+        soundMode = getSharedPreferences("player", MODE_PRIVATE).getInt("sound", if (Kit.isTv) 1 else 0)
         try {
             val opts = arrayListOf("--network-caching=2000", "--http-reconnect", "--no-drop-late-frames", "--no-skip-frames", "--audio-time-stretch")
+            if (soundMode == 1) { opts += "--aout=opensles_android"; opts += "--no-spdif" }
             val lib = LibVLC(this, opts)
             vlc = lib
             val player = MediaPlayer(lib)
@@ -261,9 +296,9 @@ class PlayerActivity : Activity() {
                     when (e.type) {
                         MediaPlayer.Event.LengthChanged -> {
                             length = e.lengthChanged; seek.max = (length / 1000).toInt()
-                            val at = getSharedPreferences("resume", MODE_PRIVATE).getLong(resumeKey(), 0L)
+                            val at = if (restartAt > 0) restartAt else getSharedPreferences("resume", MODE_PRIVATE).getLong(resumeKey(), 0L)
                             if (!resumed && at > 5000 && at < length - 15000) { player.time = at; say("Continuing from " + fmt(at)) }
-                            resumed = true
+                            resumed = true; restartAt = 0L
                         }
                         MediaPlayer.Event.TimeChanged -> if (!userSeeking && length > 0) {
                             if (e.timeChanged - lastSaved > 5000 || e.timeChanged < lastSaved) { lastSaved = e.timeChanged; saveResume(e.timeChanged) }
@@ -366,15 +401,6 @@ class PlayerActivity : Activity() {
     override fun onDestroy() {
         super.onDestroy()
         ui.removeCallbacksAndMessages(null)
-        try {
-            mp?.setEventListener(null)
-            mp?.stop()
-            mp?.vlcVout?.detachViews()
-            mp?.release()
-            vlc?.release()
-        } catch (_: Throwable) {
-        }
-        mp = null
-        vlc = null
+        stopPlayer()
     }
 }

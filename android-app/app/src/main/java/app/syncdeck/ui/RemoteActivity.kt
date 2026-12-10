@@ -54,10 +54,10 @@ class RemoteActivity : Activity() {
             setPadding(kit.dp(14), kit.dp(16), kit.dp(14), kit.dp(10))
         }
         val head = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
-        head.addView(kit.button("Back") { finish() }, LinearLayout.LayoutParams(-2, -2))
+        head.addView(kit.icon("back", 28, Theme.TEXT).also { kit.clickable(it, 14) { finish() }; it.setPadding(kit.dp(10), kit.dp(10), kit.dp(10), kit.dp(10)) }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
         val tt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(12), 0, 0, 0) }
         tt.addView(kit.text(devName, 18f, bold = true))
-        status = kit.text("Remote control", 12f, Theme.MUTED)
+        status = kit.text("", 12f, Theme.MUTED)
         tt.addView(status)
         head.addView(tt, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(head)
@@ -82,7 +82,7 @@ class RemoteActivity : Activity() {
     private fun show(g: Int) {
         group = g
         tabs.removeAllViews()
-        val names = listOf("Touchpad", "Keys", "Media", "Apps", "Power")
+        val names = listOf("Pad", "Keys", "Media", "Apps", "Power")
         for ((i, n) in names.withIndex()) {
             if (i == 0 && !(isPc && !Kit.isTv)) continue
             tabs.addView(kit.chip(n, i == g) { show(i) }, kit.weight(2, 2))
@@ -109,7 +109,7 @@ class RemoteActivity : Activity() {
         sender.post {
             val r = try { engine.ctl(d, body) } catch (e: Exception) { JSONObject().put("ok", false).put("error", "Cannot reach $devName") }
             ui.post {
-                if (r.optBoolean("ok", true)) say("Remote control") else say(r.optString("error", "Failed"), true)
+                if (r.optBoolean("ok", true)) say("") else say(r.optString("error", "Failed"), true)
                 onDone?.invoke(r)
             }
         }
@@ -144,7 +144,6 @@ class RemoteActivity : Activity() {
             kit.button("Right click") { send(act("click", "k" to "r")) },
             kit.button("Keyboard") { typeDialog() }
         ), kit.lp(top = 8))
-        col.addView(kit.text("One finger moves. Two fingers scroll. Tap to click. Tap then hold and drag to drag. The right edge strip scrolls.", 11f, Theme.MUTED), kit.lp(top = 6))
         return col
     }
 
@@ -164,8 +163,10 @@ class RemoteActivity : Activity() {
                 c.addView(row(*chunk.map { (l, k) -> kit.button(l) { key(k) } as View }.toTypedArray()), kit.lp(bottom = 6))
             }
         }
-        c.addView(kit.section("Type"), kit.lp(top = 18, bottom = 6))
-        c.addView(kit.button("Type text on " + devName, true) { typeDialog() })
+        if (!isPc || Kit.isTv) {
+            c.addView(kit.section("Type"), kit.lp(top = 18, bottom = 6))
+            c.addView(kit.button("Keyboard", true) { typeDialog() })
+        }
         return sv
     }
 
@@ -179,13 +180,15 @@ class RemoteActivity : Activity() {
         val step = if (isPc) 2 else 1
         c.addView(row(kit.button("Volume -") { send(act("vol", "d" to -step)) }, kit.button("Mute") { send(act("vol", "d" to 0)) },
             kit.button("Volume +") { send(act("vol", "d" to step)) }))
-        c.addView(kit.section("Brightness"), kit.lp(top = 18, bottom = 6))
-        c.addView(row(kit.button("Dimmer") { send(act("bright", "d" to -10)) }, kit.button("Brighter") { send(act("bright", "d" to 10)) }))
-        c.addView(kit.section("Clipboard"), kit.lp(top = 18, bottom = 6))
-        val clipText = kit.text("", 12f, Theme.MUTED)
-        c.addView(row(kit.button("Get clipboard") { send(act("clip.get")) { r -> clipText.text = r.optString("text", "(empty)") } },
-            kit.button("Send mine") { inputDialog("Send to clipboard of $devName") { send(act("clip.set", "s" to it)) } }))
-        c.addView(clipText, kit.lp(top = 6))
+        if (devType != "tv") {
+            c.addView(kit.section("Brightness"), kit.lp(top = 18, bottom = 6))
+            c.addView(row(kit.button("Dimmer") { send(act("bright", "d" to -10)) }, kit.button("Brighter") { send(act("bright", "d" to 10)) }))
+            c.addView(kit.section("Clipboard"), kit.lp(top = 18, bottom = 6))
+            val clipText = kit.text("", 12f, Theme.MUTED)
+            c.addView(row(kit.button("Get") { send(act("clip.get")) { r -> clipText.text = r.optString("text", "(empty)") } },
+                kit.button("Send") { inputDialog("Send to clipboard of $devName") { send(act("clip.set", "s" to it)) } }))
+            c.addView(clipText, kit.lp(top = 6))
+        }
         return sv
     }
 
@@ -230,16 +233,11 @@ class RemoteActivity : Activity() {
 
     private fun power(): View {
         val (sv, c) = page()
-        c.addView(kit.section("Screen"), kit.lp(bottom = 6))
-        c.addView(kit.button("Watch screen live", true) {
-            startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", devId))
-        })
-        c.addView(kit.section("Power"), kit.lp(top = 18, bottom = 6))
+        c.addView(kit.section("Power"), kit.lp(bottom = 6))
         c.addView(row(kit.button("Lock") { send(act("power", "k" to "lock")) }, kit.button("Sleep") { send(act("power", "k" to "sleep")) },
             kit.button("Screen off") { send(act("power", "k" to "screenoff")) }))
         if (!isPc) {
-            c.addView(kit.section("Find"), kit.lp(top = 18, bottom = 6))
-            c.addView(kit.button("Ring this device (15 s)") { send(act("ring")) })
+            c.addView(kit.button("Ring", true) { send(act("ring")) }, kit.lp(top = 12))
         }
         if (isPc) {
             c.addView(row(
