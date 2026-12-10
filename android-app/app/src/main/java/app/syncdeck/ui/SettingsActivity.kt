@@ -56,6 +56,12 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
             cols.addView(dot, LinearLayout.LayoutParams(kit.dp(44), kit.dp(44)).apply { setMargins(kit.dp(4), 0, kit.dp(8), 0) })
         }
         look.addView(cols, kit.lp(top = 6))
+        look.addView(kit.text("Language", 13f, Theme.MUTED), kit.lp(top = 12))
+        val langs = LinearLayout(act)
+        for ((k, label) in listOf("en" to "English", "bn" to "বাংলা")) {
+            langs.addView(kit.chip(label, cfg().lang == k) { cfg().lang = k; onLookChanged() }, kit.weight(2, 2))
+        }
+        look.addView(langs, kit.lp(top = 6))
         root.addView(look)
 
         root.addView(kit.section("Power"), kit.lp(top = 22, bottom = 8))

@@ -56,7 +56,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun sigOfTheme() = engine.config.mode + engine.config.accent
+    private fun sigOfTheme() = engine.config.mode + engine.config.accent + engine.config.lang
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

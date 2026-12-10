@@ -47,6 +47,7 @@ object Theme {
 
     fun load(ctx: Context) {
         val cfg = Engine.get(ctx).config
+        Bn.on = cfg.lang == "bn"
         val dark = when (cfg.mode) {
             "dark" -> true
             "light" -> false
@@ -72,7 +73,7 @@ class Kit(val ctx: Context, val scale: Float) {
     fun dp(v: Int) = (v * ctx.resources.displayMetrics.density * scale).toInt()
 
     fun text(s: String, sp: Float, color: Int = Theme.TEXT, bold: Boolean = false) = TextView(ctx).apply {
-        text = s
+        text = Bn.tr(s)
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * scale)
         if (bold) typeface = Typeface.DEFAULT_BOLD

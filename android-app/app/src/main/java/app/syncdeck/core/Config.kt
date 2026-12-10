@@ -65,6 +65,11 @@ class Config(ctx: Context) {
         set(v) { sp.edit().putString("mode", v).apply() }
 
     /** "cyan" | "green" | "violet" | "orange" | "blue" */
+    /** "en" or "bn" */
+    var lang: String
+        get() = sp.getString("lang", "en") ?: "en"
+        set(v) { sp.edit().putString("lang", v).apply() }
+
     var accent: String
         get() = sp.getString("accent", "cyan") ?: "cyan"
         set(v) { sp.edit().putString("accent", v).apply() }
