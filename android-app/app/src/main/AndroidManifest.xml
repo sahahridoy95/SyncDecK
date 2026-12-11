@@ -44,6 +44,7 @@
         <activity android:name=".ui.SettingsActivity" android:exported="false" />
         <activity android:name=".ui.RemoteActivity" android:exported="false" />
         <activity android:name=".ui.DeviceActivity" android:exported="false" />
+        <activity android:name=".ui.GamesActivity" android:exported="false" />
         <activity android:name=".ui.ScreenViewActivity" android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".ui.ImageActivity" android:exported="false"

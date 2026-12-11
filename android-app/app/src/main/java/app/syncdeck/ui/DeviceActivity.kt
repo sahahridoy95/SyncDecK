@@ -19,6 +19,7 @@ class DeviceActivity : Activity() {
     private var devName = "Device"
     private var devType = "pc"
     private lateinit var warn: TextView
+    private lateinit var grid: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,30 +38,53 @@ class DeviceActivity : Activity() {
         head.addView(kit.badge(devType), LinearLayout.LayoutParams(kit.dp(46), kit.dp(46)).apply { leftMargin = kit.dp(10) })
         val nm = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(12), 0, 0, 0) }
         nm.addView(kit.text(devName, 20f, bold = true))
-        nm.addView(kit.text(if (d != null) "Connected" else "Offline", 12f, if (d != null) Theme.OK else Theme.MUTED))
+        val isOn = engine.discovery.online().any { it.id == devId }
+        nm.addView(kit.text(if (isOn) "Connected" else "Offline", 12f, if (isOn) Theme.OK else Theme.MUTED))
         head.addView(nm)
         col.addView(head)
 
         warn = kit.text("", 13f, Theme.BAD).apply { visibility = View.GONE }
         col.addView(warn, kit.lp(top = 12))
 
+        grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(grid)
+        buildTiles(null)
+        setContentView(ScrollView(this).apply { setBackgroundColor(Theme.BG); isFillViewport = true; addView(col) })
+        if (engine.discovery.online().any { it.id == devId }) checkState()
+    }
+
+    /** Shows only what this device can really do. [caps] is the device's own report (null until it answers). */
+    private fun buildTiles(caps: JSONObject?) {
+        grid.removeAllViews()
+        val online = engine.discovery.online().any { it.id == devId }
         val tiles = ArrayList<Triple<String, String, () -> Unit>>()
         fun add(i: String, l: String, g: () -> Unit) { tiles.add(Triple(i, l, g)) }
-        add("folder", "Files") {
-            startActivity(Intent(this, BrowserActivity::class.java).putExtra("id", devId).putExtra("name", devName))
+        if (!online) {
+            if (devType == "pc" && engine.config.mac(devId).isNotEmpty()) add("power", "Wake PC") {
+                Thread { engine.wake(engine.config.mac(devId)) }.start()
+                warn.text = "Wake signal sent. The PC needs about a minute."
+                warn.setTextColor(Theme.OK)
+                warn.visibility = View.VISIBLE
+            }
+        } else {
+            add("folder", "Files") {
+                startActivity(Intent(this, BrowserActivity::class.java).putExtra("id", devId).putExtra("name", devName))
+            }
+            add("remote", "Remote") { startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", devId)) }
+            add("screen", "Watch screen") { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", devId)) }
+            val canGame = caps?.optBoolean("canGame", false) ?: false
+            val hasPad = !Kit.isTv && devType == "pc"
+            if (devType == "pc" && canGame && app.syncdeck.core.GameStream.canDecode())
+                add("apps", "Play PC games") { startActivity(Intent(this, GamesActivity::class.java).putExtra("id", devId).putExtra("name", devName)) }
+            if (hasPad) add("pad", "Game pad") { startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", devId)) }
+            if (devType != "pc") add("bell", "Ring") { send(JSONObject().put("a", "ring")) }
         }
-        add("remote", "Remote") { startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", devId)) }
-        add("screen", "Watch screen") { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", devId)) }
-        if (devType == "pc" && !Kit.isTv) add("pad", "Game pad") { startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", devId)) }
-        if (devType != "pc") add("bell", "Ring") { send(JSONObject().put("a", "ring")) }
         for (pair in tiles.chunked(2)) {
             val row = LinearLayout(this)
             for ((icon, label, go) in pair) row.addView(tile(icon, label, go), LinearLayout.LayoutParams(0, kit.dp(120), 1f).apply { setMargins(kit.dp(6), kit.dp(6), kit.dp(6), kit.dp(6)) })
             if (pair.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, kit.dp(120), 1f))
-            col.addView(row, kit.lp(top = 8))
+            grid.addView(row, kit.lp(top = 8))
         }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Theme.BG); isFillViewport = true; addView(col) })
-        checkState()
     }
 
     private fun tile(icon: String, label: String, go: () -> Unit): View {
@@ -82,6 +106,10 @@ class DeviceActivity : Activity() {
         Thread {
             try {
                 val r = engine.ctl(d, JSONObject().put("a", "state"))
+                if (r.optBoolean("ok", false)) {
+                    engine.config.setMac(devId, r.optString("mac", ""))
+                    runOnUiThread { if (!isFinishing) buildTiles(r) }
+                }
                 if (devType == "tv" && r.optBoolean("ok", false) && !r.optBoolean("canInject", true)) {
                     runOnUiThread {
                         warn.text = "TV keys are off. On the TV open SyncDecK, Settings, then turn on TV remote service."

@@ -107,6 +107,30 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
         speed.addView(caps, kit.lp(top = 8))
         root.addView(speed)
 
+        if (!BuildConfig.TV) {
+            root.addView(kit.section("Touchpad"), kit.lp(top = 22, bottom = 8))
+            val tp = kit.card()
+            tp.addView(kit.text("Pointer speed", 13f, Theme.MUTED))
+            val sp = LinearLayout(act)
+            fun drawSp() {
+                sp.removeAllViews()
+                for ((v, l) in listOf(60 to "Slow", 100 to "Normal", 150 to "Fast"))
+                    sp.addView(kit.chip(l, cfg().padSpeed == v) { cfg().padSpeed = v; drawSp() }, kit.weight(2, 2))
+            }
+            drawSp()
+            tp.addView(sp, kit.lp(top = 6))
+            tp.addView(kit.text("Two-finger scroll", 13f, Theme.MUTED), kit.lp(top = 12))
+            val sc = LinearLayout(act)
+            fun drawSc() {
+                sc.removeAllViews()
+                for ((v, l) in listOf(false to "Normal", true to "Reversed"))
+                    sc.addView(kit.chip(l, cfg().padScrollFlip == v) { cfg().padScrollFlip = v; drawSc() }, kit.weight(2, 2))
+            }
+            drawSc()
+            tp.addView(sc, kit.lp(top = 6))
+            root.addView(tp)
+        }
+
         root.addView(kit.section("Allow"), kit.lp(top = 22, bottom = 8))
         val perm = kit.card()
         if (!BuildConfig.TV && Build.VERSION.SDK_INT >= 23) {
@@ -127,8 +151,28 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
                 catch (_: Exception) { openAppInfo() }
             })
         }
+        if (Build.VERSION.SDK_INT >= 23) {
+            val pm = act.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+            perm.addView(permRow("Stay connected in background", pm.isIgnoringBatteryOptimizations(act.packageName)) {
+                try { act.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) { openAppInfo() }
+            })
+        }
         perm.addView(permRow("Files and notifications", true, "Open") { openAppInfo() })
         root.addView(perm)
+
+        root.addView(kit.section("Help"), kit.lp(top = 22, bottom = 8))
+        val help = kit.card()
+        help.addView(kit.text("Cannot see a device? Type its Wi-Fi address (like 192.168.0.5).", 13f, Theme.MUTED))
+        help.addView(kit.button("Add by address") {
+            val et = android.widget.EditText(act).apply {
+                hint = "192.168.0.5"; inputType = android.text.InputType.TYPE_CLASS_PHONE
+            }
+            android.app.AlertDialog.Builder(act).setTitle("Device address").setView(et)
+                .setPositiveButton("Find") { _, _ -> engine.discovery.probe(et.text.toString()) }
+                .setNegativeButton("Cancel", null).show()
+        }, kit.lp(top = 10))
+        help.addView(kit.button("Report a problem") { app.syncdeck.core.Diag.share(act) }, kit.lp(top = 8))
+        root.addView(help)
 
         root.addView(kit.section("About"), kit.lp(top = 22, bottom = 8))
         val about = kit.card()

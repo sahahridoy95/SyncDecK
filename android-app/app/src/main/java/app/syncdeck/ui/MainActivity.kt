@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private var tab = 0
     private var banner: TextView? = null
     private var offCard: LinearLayout? = null
+    private var tvCard: LinearLayout? = null
     private var devicesBox: LinearLayout? = null
     private var transfersBox: LinearLayout? = null
     private var shareBtn: TextView? = null
@@ -77,6 +78,24 @@ class MainActivity : Activity() {
         root.addView(tabBar, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
         showTab(tab)
+        welcome()
+    }
+
+    private fun accessEnabled(): Boolean = try {
+        (android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").contains(packageName)
+    } catch (_: Exception) { false }
+
+    /** Shown once, the first time the app opens. */
+    private fun welcome() {
+        val sp = getSharedPreferences("welcome", MODE_PRIVATE)
+        if (sp.getBoolean("done", false)) return
+        sp.edit().putBoolean("done", true).apply()
+        val tv = Kit.isTv
+        val msg = if (tv) "1. Install SyncDecK on your phone and PC.\n2. Open this app on the TV, then tap the TV on your phone.\n3. Type the code shown here. Done."
+        else "1. Install SyncDecK on your other devices and connect all to the same Wi-Fi.\n2. Tap a device here, then type the 6-digit code it shows.\n3. Then use Files, Remote, Watch screen and games."
+        android.app.AlertDialog.Builder(this).setTitle("Welcome to SyncDecK").setMessage(msg)
+            .setPositiveButton("Allow things") { _, _ -> showTab(2) }
+            .setNegativeButton("Later", null).show()
     }
 
     private fun askPermissions() {
@@ -142,7 +161,7 @@ class MainActivity : Activity() {
         tab = i
         lastTab = i
         lastSig = ""
-        banner = null; updateBox = null; offCard = null; devicesBox = null; transfersBox = null; shareBtn = null
+        banner = null; updateBox = null; offCard = null; tvCard = null; devicesBox = null; transfersBox = null; shareBtn = null
         tabBar.removeAllViews()
         val names = listOf("Home", "Transfers", "Settings")
         for ((n, label) in names.withIndex()) {
@@ -204,6 +223,15 @@ class MainActivity : Activity() {
             refresh()
         }, kit.lp(top = 10))
         root.addView(offCard, kit.lp(top = 14))
+        if (Kit.isTv) {
+            tvCard = kit.card().apply { visibility = View.GONE }
+            tvCard!!.addView(kit.text("Phone remote is off", 16f, bold = true))
+            tvCard!!.addView(kit.text("Turn on SyncDecK in Accessibility so a phone can press keys on this TV.", 13f, Theme.MUTED))
+            tvCard!!.addView(kit.button("Open Accessibility", true) {
+                try { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
+            }, kit.lp(top = 10))
+            root.addView(tvCard, kit.lp(top = 14))
+        }
         root.addView(quickRow(), kit.lp(top = 16))
         root.addView(kit.section("On this Wi-Fi"), kit.lp(top = 20, bottom = 8))
         devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -260,6 +288,7 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         offCard?.visibility = if (engine.config.active()) View.GONE else View.VISIBLE
+        tvCard?.visibility = if (app.syncdeck.core.Inject.impl == null && !accessEnabled()) View.VISIBLE else View.GONE
         banner?.let { b ->
             val p = engine.pendingCode()
             if (p != null) {

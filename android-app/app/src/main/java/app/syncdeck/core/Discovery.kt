@@ -112,6 +112,18 @@ class Discovery(private val self: Self, private val httpPort: Int) {
         }
     }
 
+    /** Asks one address directly (for networks where broadcast does not pass). The answer arrives like any other beacon. */
+    fun probe(ip: String) {
+        Thread {
+            try {
+                val s = socket ?: return@Thread
+                val b = beacon("probe")
+                s.send(DatagramPacket(b, b.size, InetAddress.getByName(ip.trim()), Protocol.UDP_PORT))
+            } catch (_: Exception) {
+            }
+        }.start()
+    }
+
     fun online(): List<Device> {
         val now = System.currentTimeMillis()
         return devices.values.filter { now - it.lastSeen < 8000 }.sortedBy { it.name }

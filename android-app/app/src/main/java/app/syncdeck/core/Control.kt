@@ -31,7 +31,7 @@ object Inject {
 object Control {
     private val main = Handler(Looper.getMainLooper())
 
-    private fun fail(msg: String) = JSONObject().put("ok", false).put("error", msg)
+    private fun fail(msg: String): JSONObject { Diag.add("control: " + msg); return JSONObject().put("ok", false).put("error", msg) }
 
     private fun mediaKey(am: AudioManager, code: Int) {
         am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
@@ -46,7 +46,12 @@ object Control {
         try {
             when (a) {
                 "state" -> {
-                    out.put("canBrightness", Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(ctx))
+                    val tv = Engine.get(ctx).config.deviceType == "tv"
+                    out.put("platform", "android")
+                    out.put("api", Build.VERSION.SDK_INT)
+                    out.put("tv", tv)
+                    out.put("canBrightness", !tv && (Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(ctx)))
+                    out.put("canGameView", GameStream.canDecode())
                     out.put("canInject", Inject.impl != null)
                     out.put("canScreen", ScreenFeed.running)
                     out.put("canPower", Inject.impl != null)

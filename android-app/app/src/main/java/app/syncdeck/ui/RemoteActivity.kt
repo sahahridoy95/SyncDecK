@@ -155,6 +155,28 @@ class RemoteActivity : Activity() {
         c.addView(row(kit.button("Down") { key("down") }), kit.lp(bottom = 6))
         c.addView(row(kit.button("Back") { key(if (isPc) "esc" else "back") }, kit.button("Home") { key(if (isPc) "win" else "home") }, kit.button("Menu") { key(if (isPc) "tab" else "recents") }))
         if (isPc) {
+            c.addView(kit.section("Full keyboard"), kit.lp(top = 18, bottom = 6))
+            val mods = LinkedHashSet<String>()
+            val modRow = LinearLayout(this)
+            fun drawMods() {
+                modRow.removeAllViews()
+                for ((l, k) in listOf("Ctrl" to "ctrl", "Alt" to "alt", "Shift" to "shift", "Win" to "win"))
+                    modRow.addView(kit.chip(l, k in mods) { if (!mods.add(k)) mods.remove(k); drawMods() }, kit.weight(3, 3))
+            }
+            drawMods()
+            c.addView(modRow, kit.lp(bottom = 6))
+            fun press(k: String) { send(act("key", "k" to (mods.toList() + k).joinToString("+"))); mods.clear(); drawMods() }
+            val ks = listOf("Esc" to "esc", "Tab" to "tab", "Home" to "home", "End" to "end", "PgUp" to "pgup", "PgDn" to "pgdn", "Ins" to "insert", "Del" to "delete", "Space" to "space")
+            for (chunk in ks.chunked(3)) c.addView(row(*chunk.map { (l, k) -> kit.button(l) { press(k) } as View }.toTypedArray()), kit.lp(bottom = 6))
+            for (chunk in (1..12).map { "F$it" }.chunked(4)) c.addView(row(*chunk.map { f -> kit.button(f) { press(f.lowercase()) } as View }.toTypedArray()), kit.lp(bottom = 6))
+            val one = EditText(this).apply {
+                hint = "A-Z, 0-9"; filters = arrayOf(android.text.InputFilter.LengthFilter(1)); setTextColor(Theme.TEXT); setHintTextColor(Theme.MUTED)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; gravity = android.view.Gravity.CENTER
+            }
+            val r1 = LinearLayout(this)
+            r1.addView(one, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(kit.dp(3), 0, kit.dp(3), 0) })
+            r1.addView(kit.button("Press key", true) { val t = one.text.toString(); if (t.isNotEmpty()) { press(t.lowercase()); one.setText("") } }, kit.weight(3, 3))
+            c.addView(r1, kit.lp(bottom = 4))
             c.addView(kit.section("Shortcuts"), kit.lp(top = 18, bottom = 6))
             val sc = listOf("Alt+Tab" to "alt+tab", "Copy" to "ctrl+c", "Paste" to "ctrl+v", "Select all" to "ctrl+a", "Undo" to "ctrl+z",
                 "Save" to "ctrl+s", "Refresh" to "f5", "Full screen" to "f11", "Close window" to "alt+f4", "Desktop" to "win+d",
@@ -178,6 +200,16 @@ class RemoteActivity : Activity() {
             kit.button("Next") { send(act("media", "k" to "next")) }))
         c.addView(kit.section("Volume"), kit.lp(top = 18, bottom = 6))
         val step = if (isPc) 2 else 1
+        val bar = android.widget.SeekBar(this).apply {
+            max = 100
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar, p: Int, user: Boolean) {}
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar) { send(act("vol", "v" to sb.progress)) }
+            })
+        }
+        c.addView(bar, kit.lp(bottom = 6))
+        send(act("state")) { r -> if (r.has("volume")) bar.progress = r.optInt("volume") }
         c.addView(row(kit.button("Volume -") { send(act("vol", "d" to -step)) }, kit.button("Mute") { send(act("vol", "d" to 0)) },
             kit.button("Volume +") { send(act("vol", "d" to step)) }))
         if (devType != "tv") {
@@ -316,7 +348,7 @@ class RemoteActivity : Activity() {
                         scrollAcc += (y - ly) / kit.dp(10)
                         ly = y
                         val n = scrollAcc.toInt()
-                        if (n != 0) { moved = true; scrollAcc -= n; udp("s", n) }
+                        if (n != 0) { moved = true; scrollAcc -= n; udp("s", if (engine.config.padScrollFlip) -n else n) }
                     } else if (!two) {
                         val dx = e.x - lx
                         val dy = e.y - ly
@@ -324,7 +356,7 @@ class RemoteActivity : Activity() {
                         moved = true
                         lx = e.x; ly = e.y
                         val speed = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
-                        val gain = 1.3f + Math.min(speed, 40f) / 40f * 1.7f
+                        val gain = (1.3f + Math.min(speed, 40f) / 40f * 1.7f) * engine.config.padSpeed / 100f
                         accX += dx * gain; accY += dy * gain
                         val ix = accX.toInt()
                         val iy = accY.toInt()

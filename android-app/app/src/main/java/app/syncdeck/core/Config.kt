@@ -70,6 +70,23 @@ class Config(ctx: Context) {
         get() = sp.getString("lang", "en") ?: "en"
         set(v) { sp.edit().putString("lang", v).apply() }
 
+    /** Touchpad speed in percent (60, 100, 150) and whether two-finger scroll is reversed. */
+    var padSpeed: Int
+        get() = sp.getInt("padSpeed", 100)
+        set(v) { sp.edit().putInt("padSpeed", v).apply() }
+    var padScrollFlip: Boolean
+        get() = sp.getBoolean("padScrollFlip", false)
+        set(v) { sp.edit().putBoolean("padScrollFlip", v).apply() }
+
+    /** "fast" | "balanced" | "best" for game streaming. */
+    var gameQuality: String
+        get() = sp.getString("gameQuality", "balanced") ?: "balanced"
+        set(v) { sp.edit().putString("gameQuality", v).apply() }
+
+    /** Wake-on-LAN: the MAC address each PC reported the last time it was online. */
+    fun mac(id: String): String = sp.getString("mac_$id", "") ?: ""
+    fun setMac(id: String, m: String) { if (m.isNotEmpty()) sp.edit().putString("mac_$id", m).apply() }
+
     var accent: String
         get() = sp.getString("accent", "cyan") ?: "cyan"
         set(v) { sp.edit().putString("accent", v).apply() }

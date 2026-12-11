@@ -115,17 +115,19 @@ class PlayerActivity : Activity() {
         bar.addView(kit.button("-10 s") { jump(-10000) }, kit.weight(4, 4))
         bar.addView(kit.button("+10 s") { jump(10000) }, kit.weight(4, 4))
         if (queueUrls.isNotEmpty()) bar.addView(kit.button("Next") { playNext() }, kit.weight(4, 4))
-        bar.addView(kit.button("Audio") { pickTrack(true) }, kit.weight(4, 4))
-        bar.addView(kit.button("Sound fix") { cycleSound() }, kit.weight(4, 4))
-        bar.addView(kit.button("Subtitles") { pickTrack(false) }, kit.weight(4, 4))
-        bar.addView(kit.button("Speed 1x") {}.also { b ->
+        val more = LinearLayout(this).apply { visibility = View.GONE }
+        bar.addView(kit.button("More") { more.visibility = if (more.visibility == View.GONE) View.VISIBLE else View.GONE; hideAt = System.currentTimeMillis() + 6000 }, kit.weight(4, 4))
+        more.addView(kit.button("Audio") { pickTrack(true) }, kit.weight(4, 4))
+        more.addView(kit.button("Sound fix") { cycleSound() }, kit.weight(4, 4))
+        more.addView(kit.button("Subtitles") { pickTrack(false) }, kit.weight(4, 4))
+        more.addView(kit.button("Speed 1x") {}.also { b ->
             b.setOnClickListener {
                 speedIdx = (speedIdx + 1) % speeds.size
                 mp?.rate = speeds[speedIdx]
                 b.text = "Speed " + speeds[speedIdx].toString().removeSuffix(".0") + "x"
             }
         }, kit.weight(4, 4))
-        bar.addView(kit.button("Fit") {}.also { b ->
+        more.addView(kit.button("Fit") {}.also { b ->
             b.setOnClickListener {
                 fitFill = !fitFill
                 applyFit()
@@ -133,6 +135,7 @@ class PlayerActivity : Activity() {
             }
         }, kit.weight(4, 4))
         overlay.addView(bar, kit.lp(top = 8))
+        overlay.addView(more, kit.lp(top = 6))
         root.addView(overlay, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
 
         toast = kit.text("", 22f, 0xFFFFFFFF.toInt(), true).apply {

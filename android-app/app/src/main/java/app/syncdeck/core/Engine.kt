@@ -231,6 +231,22 @@ class Engine private constructor(private val appCtx: Context) {
         }
     }
 
+    /** Wake-on-LAN: the "magic packet" (6 x FF, then the MAC 16 times) to the whole local network. Call off the main thread. */
+    fun wake(mac: String) {
+        try {
+            val m = mac.split(":", "-").map { it.trim().toInt(16).toByte() }
+            if (m.size != 6) return
+            val pkt = ByteArray(6 + 16 * 6)
+            for (i in 0 until 6) pkt[i] = 0xFF.toByte()
+            for (r in 0 until 16) for (i in 0 until 6) pkt[6 + r * 6 + i] = m[i]
+            java.net.DatagramSocket().use { s ->
+                s.broadcast = true
+                for (port in intArrayOf(9, 7)) s.send(java.net.DatagramPacket(pkt, pkt.size, java.net.InetAddress.getByName("255.255.255.255"), port))
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     fun screenUrl(dev: Device): String {
         val tok = config.peers()[dev.id]?.token ?: ""
         return "http://${dev.ip}:${dev.port}/api/screen?pid=${enc(self.id)}&tok=${enc(tok)}"
