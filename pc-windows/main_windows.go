@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/getlantern/systray"
 
@@ -51,6 +52,7 @@ func startedInBackground() bool {
 }
 
 func run(app *core.App) {
+	go func() { time.Sleep(6 * time.Second); core.EnsureFirewall() }()
 	systray.Run(func() {
 		systray.SetIcon(core.IconICO())
 		systray.SetTooltip("SyncDecK")

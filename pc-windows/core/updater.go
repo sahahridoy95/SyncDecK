@@ -62,7 +62,9 @@ func latest() latestInfo {
 	return info
 }
 
-func (i latestInfo) newer() bool { return i.OK && curBuild() > 0 && i.Build > curBuild() && i.Asset != "" }
+func (i latestInfo) newer() bool {
+	return i.OK && curBuild() > 0 && i.Build > curBuild() && i.Asset != ""
+}
 
 // uiUpdate: GET tells if a newer version exists; POST ?apply=1 downloads it and installs it silently.
 func (a *App) uiUpdate(w http.ResponseWriter, r *http.Request) {

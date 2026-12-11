@@ -83,12 +83,23 @@ jobs:
           V="$(date -u +%Y.%-m.%-d).$GITHUB_RUN_NUMBER"
           choco install innosetup -y --no-progress
           "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "//DVersion=$V" installer.iss
+      - name: Package the game streaming engine (fetched by the app only when someone plays a PC game)
+        continue-on-error: true
+        run: |
+          mkdir -p eng && cd eng
+          curl -fL --retry 3 -o a.zip https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-7.1.1-essentials_build.zip \
+            || curl -fL --retry 3 -o a.zip https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip
+          7z e a.zip ffmpeg.exe -r -y > /dev/null
+          test -s ffmpeg.exe
+          7z a -tzip -mx=9 ../ffmpeg-engine.zip ffmpeg.exe > /dev/null
+          ls -l ../ffmpeg-engine.zip
       - uses: actions/upload-artifact@v4
         with:
           name: SyncDecK-windows
           path: |
             pc-windows/SyncDecK.exe
             pc-windows/SyncDecK-Setup.exe
+            pc-windows/ffmpeg-engine.zip
 
   release:
     needs: [android, windows]
@@ -115,3 +126,4 @@ jobs:
             dist/SyncDecK-phone.apk
             dist/SyncDecK-tv.apk
             dist/SyncDecK-Setup.exe
+            dist/ffmpeg-engine.zip

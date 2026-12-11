@@ -101,6 +101,15 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 		out["brightness"] = b
 		out["canBrightness"] = hasB
 		out["canPower"] = true
+		out["platform"] = "windows"
+		out["canInject"] = true
+		out["canGame"] = gameAvailable()
+		ready, pct, busy, gerr := EngineStatus()
+		out["gameReady"] = ready
+		out["gameBusy"] = busy
+		out["gamePct"] = pct
+		out["gameErr"] = gerr
+		out["mac"] = primaryMAC()
 	case "key":
 		keyCombo(q.K)
 	case "tasks":
@@ -154,6 +163,15 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 		if err := a.fileOp(q.ID, q.P, q.K, q.T); err != nil {
 			out["ok"] = false
 			out["error"] = err.Error()
+		}
+	case "gameprep":
+		EnsureEngine()
+	case "games":
+		out["games"] = osGames()
+	case "launchgame":
+		if err := osLaunchGame(q.ID); err != nil {
+			out["ok"] = false
+			out["error"] = "could not start that game"
 		}
 	case "apps":
 		out["apps"] = osApps()

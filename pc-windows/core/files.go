@@ -206,6 +206,7 @@ func (a *App) apiFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
+	defer HoldAwake()()
 	st, err := f.Stat()
 	if err != nil || st.IsDir() {
 		http.NotFound(w, r)

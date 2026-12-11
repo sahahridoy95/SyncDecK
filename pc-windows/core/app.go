@@ -105,6 +105,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/upload", a.authed(a.apiUpload))
 	mux.HandleFunc("/api/ctl", a.authed(a.apiCtl))
 	mux.HandleFunc("/api/screen", a.authed(a.apiScreen))
+	mux.HandleFunc("/api/game/video", a.authed(a.apiGameVideo))
+	mux.HandleFunc("/api/game/audio", a.authed(a.apiGameAudio))
 	mux.HandleFunc("/ui/browse", a.local(a.uiBrowse))
 	mux.HandleFunc("/ui/playurl", a.local(a.uiPlayURL))
 	mux.HandleFunc("/ui/download", a.local(a.uiDownload))
