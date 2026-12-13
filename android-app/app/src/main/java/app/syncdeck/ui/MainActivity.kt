@@ -77,8 +77,22 @@ class MainActivity : Activity() {
         }
         root.addView(tabBar, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
+        app.syncdeck.core.Diag.installCrashHandler(this)
         showTab(tab)
         welcome()
+        app.syncdeck.core.Diag.takeCrash(this)?.let { rep ->
+            android.app.AlertDialog.Builder(this).setTitle("SyncDecK closed by itself last time")
+                .setMessage("Send a short report so it can be fixed?")
+                .setPositiveButton("Send") { _, _ -> app.syncdeck.core.Diag.shareText(this, rep) }
+                .setNegativeButton("No", null).show()
+        }
+    }
+
+    private fun addByAddress() {
+        val et = android.widget.EditText(this).apply { hint = "192.168.0.5"; inputType = android.text.InputType.TYPE_CLASS_PHONE }
+        android.app.AlertDialog.Builder(this).setTitle("Device address").setView(et)
+            .setPositiveButton("Find") { _, _ -> engine.discovery.probe(et.text.toString()) }
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun accessEnabled(): Boolean = try {
@@ -140,6 +154,7 @@ class MainActivity : Activity() {
         box.removeAllViews()
         box.visibility = View.VISIBLE
         box.addView(kit.text("New version ready", 16f, bold = true))
+        if (i.notes.isNotEmpty()) box.addView(kit.text(i.notes, 12f, Theme.MUTED), kit.lp(top = 6))
         val b = kit.button("Update now", true) {}
         b.setOnClickListener { Updater.run(this, i) { b.text = it } }
         box.addView(b, kit.lp(top = 10))
@@ -236,6 +251,10 @@ class MainActivity : Activity() {
         root.addView(kit.section("On this Wi-Fi"), kit.lp(top = 20, bottom = 8))
         devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(devicesBox)
+        root.addView(kit.text("Cannot see a device? Add it by its Wi-Fi address", 13f, Theme.ACCENT).also {
+            kit.clickable(it, 10) { addByAddress() }
+            it.setPadding(kit.dp(4), kit.dp(14), kit.dp(4), kit.dp(14))
+        }, kit.lp(top = 6))
         return scroll
     }
 

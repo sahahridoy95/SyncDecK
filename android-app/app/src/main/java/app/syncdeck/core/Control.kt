@@ -101,6 +101,20 @@ object Control {
                     val inj = Inject.impl ?: return fail("This device cannot type remotely")
                     if (!inj.text(q.optString("s"))) return fail("No text box is selected on that device")
                 }
+                "gametv" -> {
+                    // another device (a phone used as controller) asks this screen to show the PC game
+                    val pc = q.optString("pc")
+                    if (Engine.get(ctx).config.peers()[pc] == null) return fail("Pair this screen with the PC first")
+                    try {
+                        ctx.startActivity(Intent(ctx, app.syncdeck.ui.GamepadActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            .putExtra("id", pc).putExtra("video", true)
+                            .putExtra("q", q.optString("q", "balanced")).putExtra("w", q.optInt("w", 1280))
+                            .putExtra("h", q.optInt("h", 720)).putExtra("fps", q.optInt("fps", 60)))
+                    } catch (e: Exception) {
+                        return fail("Open SyncDecK on this screen first")
+                    }
+                }
                 "ring" -> {
                     main.post {
                         try {

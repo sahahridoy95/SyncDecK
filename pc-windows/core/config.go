@@ -37,6 +37,9 @@ type Config struct {
 	SchedOn   bool   `json:"schedOn"`
 	SchedFrom string `json:"schedFrom"` // "23:00"
 	SchedTo   string `json:"schedTo"`   // "07:00"
+	// Sharing services (FTP, WebDAV, DLNA): password for sign-in and whether other devices may change files.
+	SvcPass  string `json:"svcPass"`
+	SvcWrite bool   `json:"svcWrite"`
 	// Game pad: logical button -> key name.
 	PadKeys map[string]string `json:"padKeys"`
 }

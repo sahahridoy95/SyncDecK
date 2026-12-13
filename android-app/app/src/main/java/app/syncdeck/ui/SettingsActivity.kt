@@ -131,7 +131,7 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
             root.addView(tp)
         }
 
-        root.addView(kit.section("Allow"), kit.lp(top = 22, bottom = 8))
+        root.addView(kit.section("Fix problems"), kit.lp(top = 22, bottom = 8))
         val perm = kit.card()
         if (!BuildConfig.TV && Build.VERSION.SDK_INT >= 23) {
             val ok = Settings.System.canWrite(act)
@@ -160,19 +160,9 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
         perm.addView(permRow("Files and notifications", true, "Open") { openAppInfo() })
         root.addView(perm)
 
-        root.addView(kit.section("Help"), kit.lp(top = 22, bottom = 8))
         val help = kit.card()
-        help.addView(kit.text("Cannot see a device? Type its Wi-Fi address (like 192.168.0.5).", 13f, Theme.MUTED))
-        help.addView(kit.button("Add by address") {
-            val et = android.widget.EditText(act).apply {
-                hint = "192.168.0.5"; inputType = android.text.InputType.TYPE_CLASS_PHONE
-            }
-            android.app.AlertDialog.Builder(act).setTitle("Device address").setView(et)
-                .setPositiveButton("Find") { _, _ -> engine.discovery.probe(et.text.toString()) }
-                .setNegativeButton("Cancel", null).show()
-        }, kit.lp(top = 10))
-        help.addView(kit.button("Report a problem") { app.syncdeck.core.Diag.share(act) }, kit.lp(top = 8))
-        root.addView(help)
+        help.addView(kit.button("Report a problem") { app.syncdeck.core.Diag.share(act) })
+        root.addView(help, kit.lp(top = 10))
 
         root.addView(kit.section("About"), kit.lp(top = 22, bottom = 8))
         val about = kit.card()

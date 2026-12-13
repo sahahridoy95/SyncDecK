@@ -109,6 +109,18 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Checksums and size guard
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          cd dist
+          for f in SyncDecK-phone.apk SyncDecK-tv.apk; do
+            sz=$(stat -c %s "$f"); echo "$f $sz bytes"
+            test "$sz" -lt 62914560 || { echo "::error::$f is larger than 60 MB"; exit 1; }
+          done
+          sha256sum SyncDecK-phone.apk SyncDecK-tv.apk SyncDecK-Setup.exe ffmpeg-engine.zip > SHA256SUMS.txt || sha256sum SyncDecK-phone.apk SyncDecK-tv.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          printf '%s\n' "$MSG" | head -n 12 | sed 's/^/  /' > ../notes.txt
       - name: Publish the "latest" release (replaced automatically on every build)
         uses: softprops/action-gh-release@v2
         with:
@@ -122,8 +134,12 @@ jobs:
 
             Always the newest version. The apps update themselves from here.
             Phone: SyncDecK-phone.apk. TV: SyncDecK-tv.apk. Windows: SyncDecK-Setup.exe.
+
+            What's new:
+            ${{ github.event.head_commit.message }}
           files: |
             dist/SyncDecK-phone.apk
             dist/SyncDecK-tv.apk
             dist/SyncDecK-Setup.exe
             dist/ffmpeg-engine.zip
+            dist/SHA256SUMS.txt

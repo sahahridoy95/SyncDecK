@@ -63,7 +63,7 @@ select,input[type=text],input[type=time]{background:var(--card2);color:var(--tx)
 const T="__UI_TOKEN__";const H={"X-UI-Token":T,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);let S=null,cur=null,page="home",remoteId=null,screenId=null,busy=false,lastKey="";
 const icon={pc:"PC",phone:"Phone",tv:"TV"};
-const pages=[["home","Devices"],["remote","Remote"],["screen","Screen"],["pad","Game keys"],["settings","Settings"],["about","About"]];
+const pages=[["home","Devices"],["remote","Remote"],["screen","Screen"],["pad","Game keys"],["share","Sharing"],["settings","Settings"],["about","About"]];
 async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:H,body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
 function btn(t,fn,c){const b=el("button",c||"",t);b.onclick=fn;return b}
@@ -164,12 +164,26 @@ r.appendChild(f);r.appendChild(el("span","","and"));r.appendChild(t);c.appendChi
 c=el("div","card");c.appendChild(el("h2","","Transfers"));r=el("div","lg");r.appendChild(el("span","lbl","Speed limit"));const sc=el("select");[["auto","Safe / Auto"],["10","10 MB/s"],["25","25 MB/s"],["unlimited","Unlimited"]].forEach(([k,t])=>{const o=el("option","",t);o.value=k;sc.appendChild(o)});sc.value=S.speedCap;sc.onchange=()=>api("/ui/speed",{cap:sc.value});r.appendChild(sc);c.appendChild(r);p.appendChild(c);
 if(S.autostart.supported){c=el("div","card");c.appendChild(el("h2","","Windows"));r=el("div","lg");r.appendChild(toggle(S.autostart.enabled,async()=>{await api("/ui/autostart",{on:!S.autostart.enabled});S.autostart.enabled=!S.autostart.enabled;render()}));r.appendChild(el("div","","Start with Windows"));c.appendChild(r);p.appendChild(c)}}
 
+async function renderShare(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Sharing services"));
+const r=await api("/ui/svc");const s=r.j||{};
+p.appendChild(el("div","err","Anything here is open to everyone on your Wi-Fi who knows the password. Stop a service when you are done."));
+[["ftp","FTP","Any FTP app, player or file manager can open your shared folders."],["dav","Network drive (WebDAV)","Map your shared folders as a drive in Windows Explorer, or open them from a phone."],["dlna","TV media (DLNA)","Samsung, LG, Sony TVs and VLC see your videos, music and photos. No password."]].forEach(([k,t,h])=>{
+const c=el("div","card");c.appendChild(el("h2","",t));c.appendChild(el("div","",h));const on=s[k]&&s[k].on;
+const row=el("div","lg");row.style.marginTop="10px";
+row.appendChild(btn(on?"Stop":"Start",async()=>{const x=await api("/ui/svc",{kind:k,on:!on});if(x.j&&x.j.ok===false)alert(x.j.error);renderShare()},on?"ghost":""));
+if(on){row.appendChild(el("b","",s[k].url))}c.appendChild(row);
+if(on&&k!="dlna"){c.appendChild(el("div","","User: "+s.user+"   Password: "+s.pass))}
+p.appendChild(c)});
+let c=el("div","card");c.appendChild(el("h2","","Other devices may"));let r2=el("div","lg");
+[[false,"Only read"],[true,"Read and change files"]].forEach(([v,t])=>{const x=el("div","chip"+(!!s.write==v?" on":""),t);x.onclick=async()=>{await api("/ui/svc",{write:v});renderShare()};r2.appendChild(x)});c.appendChild(r2);p.appendChild(c);
+c=el("div","card");c.appendChild(el("h2","","Guest drop link"));c.appendChild(el("div","","Someone without the app can send files to this PC from their browser for 30 minutes."));
+const g=el("div","lg");g.style.marginTop="10px";const out=el("b","");g.appendChild(btn("Make a link",async()=>{const x=await api("/ui/svc",{guest:30});if(x.j&&x.j.url)out.textContent=x.j.url;else out.textContent="Could not make a link"}));g.appendChild(out);c.appendChild(g);p.appendChild(c)}
 function renderAbout(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","About SyncDecK"));const c=el("div","card");
 c.appendChild(el("div","","Free, open-source, no cloud. Your devices talk to each other over your own Wi-Fi."));
 const kv=el("div","kv");kv.style.marginTop="14px";[["Version",S.settings.version],["Developer","Hridoy Saha"],["Made with","Claude and GitHub"]].forEach(([a,b])=>{kv.appendChild(el("div","lbl",a));kv.appendChild(el("div","",b))});c.appendChild(kv);
 const out=el("div","empty");out.style.marginTop="12px";const b=btn("Check for updates",async()=>{out.textContent="Checking...";const r=await api("/ui/update");const j=r.j;out.textContent=!j.ok?j.error:(j.newer?"A new version is available.":"You have the latest version.");if(j.ok&&j.newer){const u=btn("Update now",async()=>{out.textContent="Downloading and installing. The app will restart by itself.";await api("/ui/update?apply=1",{})});u.style.marginTop="10px";c.appendChild(u)}});b.style.marginTop="14px";c.appendChild(b);c.appendChild(out);p.appendChild(c)}
 
-function render(){if(!S)return;({home:renderHome,remote:renderRemote,screen:renderScreen,pad:renderPad,settings:renderSettings,about:renderAbout})[page]()}
+function render(){if(!S)return;({home:renderHome,remote:renderRemote,screen:renderScreen,pad:renderPad,share:renderShare,settings:renderSettings,about:renderAbout})[page]()}
 async function tick(){if(busy)return;busy=true;try{const r=await api("/ui/state");if(!r.ok)return;S=r.j;applyTheme();
 $("me").textContent=S.self.name;$("stDot").className="dotl"+(S.settings.active?"":" off");$("stTxt").textContent=S.settings.active?"On":"Off";
 $("banner").style.display=S.pending?"block":"none";if(S.pending)$("code").textContent=S.pending.code.replace(/(\d{3})(\d{3})/,"$1 $2");

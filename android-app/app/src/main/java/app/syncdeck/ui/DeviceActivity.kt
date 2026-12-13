@@ -75,9 +75,10 @@ class DeviceActivity : Activity() {
             val canGame = caps?.optBoolean("canGame", false) ?: false
             val hasPad = !Kit.isTv && devType == "pc"
             if (devType == "pc" && canGame && app.syncdeck.core.GameStream.canDecode())
-                add("apps", "Play PC games") { startActivity(Intent(this, GamesActivity::class.java).putExtra("id", devId).putExtra("name", devName)) }
-            if (hasPad) add("pad", "Game pad") { startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", devId)) }
-            if (devType != "pc") add("bell", "Ring") { send(JSONObject().put("a", "ring")) }
+                add("pad", "Game") { startActivity(Intent(this, GamesActivity::class.java).putExtra("id", devId).putExtra("name", devName)) }
+            else if (hasPad) add("pad", "Game pad") { startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", devId)) }
+            if (devType == "phone") add("bell", "Find phone") { send(JSONObject().put("a", "ring")) }
+            else if (devType != "pc") add("bell", "Ring") { send(JSONObject().put("a", "ring")) }
         }
         for (pair in tiles.chunked(2)) {
             val row = LinearLayout(this)

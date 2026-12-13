@@ -24,6 +24,8 @@ class GamesActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     @Volatile private var alive = true
     @Volatile private var loaded = false
+    private var tvId = ""
+    private lateinit var screens: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +49,13 @@ class GamesActivity : Activity() {
         col.addView(chips)
         drawChips()
 
+        screens = LinearLayout(this)
+        val tvs = engine.discovery.online().filter { it.type == "tv" && it.id != engine.self.id }
+        if (tvs.isNotEmpty()) {
+            col.addView(kit.section("Show the game on"), kit.lp(top = 18, bottom = 6))
+            col.addView(screens)
+            drawScreens(tvs)
+        }
         info = kit.text("Getting ready...", 13f, Theme.MUTED)
         col.addView(info, kit.lp(top = 14))
 
@@ -56,6 +65,12 @@ class GamesActivity : Activity() {
         col.addView(list)
         setContentView(ScrollView(this).apply { setBackgroundColor(Theme.BG); isFillViewport = true; addView(col) })
         prepare()
+    }
+
+    private fun drawScreens(tvs: List<app.syncdeck.core.Device>) {
+        screens.removeAllViews()
+        screens.addView(kit.chip("This screen", tvId.isEmpty()) { tvId = ""; drawScreens(tvs) }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = kit.dp(8) })
+        for (t in tvs) screens.addView(kit.chip(t.name, tvId == t.id) { tvId = t.id; drawScreens(tvs) }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = kit.dp(8) })
     }
 
     private fun drawChips() {
@@ -119,8 +134,20 @@ class GamesActivity : Activity() {
         val go = {
             val q = engine.config.gameQuality
             val (w, h, fps) = when (q) { "fast" -> Triple(960, 540, 60); "best" -> Triple(1920, 1080, 60); else -> Triple(1280, 720, 60) }
-            startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", devId).putExtra("video", true)
-                .putExtra("q", q).putExtra("w", w).putExtra("h", h).putExtra("fps", fps))
+            val tv = if (tvId.isEmpty()) null else engine.discovery.find(tvId)
+            if (tv == null) {
+                startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", devId).putExtra("video", true)
+                    .putExtra("q", q).putExtra("w", w).putExtra("h", h).putExtra("fps", fps))
+            } else {
+                // the TV shows the picture, this phone becomes the controller
+                Thread {
+                    val r = try { engine.ctl(tv, JSONObject().put("a", "gametv").put("pc", devId).put("q", q).put("w", if (q == "fast") 1280 else 1920).put("h", if (q == "fast") 720 else 1080).put("fps", fps)) } catch (_: Exception) { JSONObject().put("ok", false).put("error", "The TV did not answer") }
+                    ui.post {
+                        if (r.optBoolean("ok", false)) startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", devId))
+                        else info.text = r.optString("error", "The TV could not start the picture")
+                    }
+                }.start()
+            }
         }
         if (gameId == null) { go(); return }
         info.text = "Starting the game on the PC..."

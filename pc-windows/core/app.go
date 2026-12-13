@@ -46,6 +46,9 @@ type App struct {
 	Tr      *Transfers
 
 	inputConn net.PacketConn
+	svc       *Services
+	linkMu    sync.Mutex
+	links     map[string]*link
 }
 
 func New(cfg *Config, udpPort, httpPort int) *App {
@@ -82,6 +85,9 @@ func (a *App) Start() error {
 }
 
 func (a *App) Stop() {
+	if a.svc != nil {
+		a.svc.StopAll()
+	}
 	a.Disc.Stop()
 	if a.inputConn != nil {
 		a.inputConn.Close()
@@ -103,6 +109,10 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/list", a.authed(a.apiList))
 	mux.HandleFunc("/api/file", a.authed(a.apiFile))
 	mux.HandleFunc("/api/upload", a.authed(a.apiUpload))
+	mux.HandleFunc("/api/sum", a.authed(a.apiSum))
+	mux.HandleFunc("/s/", a.linkGet)
+	mux.HandleFunc("/drop/", a.linkDrop)
+	mux.HandleFunc("/ui/svc", a.local(a.uiSvc))
 	mux.HandleFunc("/api/ctl", a.authed(a.apiCtl))
 	mux.HandleFunc("/api/screen", a.authed(a.apiScreen))
 	mux.HandleFunc("/api/game/video", a.authed(a.apiGameVideo))

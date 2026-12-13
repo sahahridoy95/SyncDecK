@@ -35,6 +35,24 @@ class GamepadActivity : Activity() {
     private var layout = "xbox"
     private var edit = false
     private var video = false
+    private var lastHeld = 0
+    private var tilt = false
+    @Volatile private var tiltX = 0f
+    @Volatile private var tiltY = 0f
+    private var sm: android.hardware.SensorManager? = null
+    private val gyro = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            // phone held sideways: turning the phone left/right and up/down moves the aim
+            tiltX = (-e.values[0] * 22f).coerceIn(-24f, 24f)
+            tiltY = (-e.values[1] * 22f).coerceIn(-24f, 24f)
+        }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+    }
+
+    @Suppress("DEPRECATION")
+    private fun buzz() {
+        try { (getSystemService(VIBRATOR_SERVICE) as? android.os.Vibrator)?.vibrate(12) } catch (_: Exception) {}
+    }
     // a real gamepad (Bluetooth, USB or TV remote pad) feeds the same path as the touch controls
     private val extHeld = java.util.Collections.synchronizedSet(HashSet<String>())
     @Volatile private var exLx = 0f
@@ -125,9 +143,20 @@ class GamepadActivity : Activity() {
         if (!Kit.isTv) {
             bar.addView(name, kit.weight(6, 6))
             bar.addView(editBtn, kit.weight(6, 6))
+            sm = getSystemService(SENSOR_SERVICE) as? android.hardware.SensorManager
+            if (sm?.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE) != null) {
+                val tiltBtn = kit.button("Tilt aim") {}
+                tiltBtn.setOnClickListener {
+                    tilt = !tilt
+                    tiltBtn.text = if (tilt) "Tilt: on" else "Tilt aim"
+                    if (tilt) sm?.registerListener(gyro, sm?.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE), android.hardware.SensorManager.SENSOR_DELAY_GAME)
+                    else { sm?.unregisterListener(gyro); tiltX = 0f; tiltY = 0f }
+                }
+                bar.addView(tiltBtn, kit.weight(6, 6))
+            }
         }
         bar.addView(kit.button("Exit") { finish() }, kit.weight(6, 6))
-        root.addView(bar, FrameLayout.LayoutParams(kit.dp(420), -2, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = kit.dp(4) })
+        root.addView(bar, FrameLayout.LayoutParams(kit.dp(560), -2, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = kit.dp(4) })
         hud = kit.text("", 11f, 0xFFFFFFFF.toInt()).apply { setShadowLayer(4f, 0f, 0f, 0xFF000000.toInt()) }
         status = kit.text(if (video) "Starting the game picture..." else "", 15f, 0xFFFFFFFF.toInt(), true).apply { setShadowLayer(6f, 0f, 0f, 0xFF000000.toInt()); gravity = android.view.Gravity.CENTER }
         root.addView(hud, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply { bottomMargin = kit.dp(4) })
@@ -193,6 +222,7 @@ class GamepadActivity : Activity() {
     }
 
     override fun onDestroy() {
+        try { sm?.unregisterListener(gyro) } catch (_: Exception) {}
         stream?.stop()
         super.onDestroy()
         send("", 0, 0, true)
@@ -268,12 +298,13 @@ class GamepadActivity : Activity() {
                     else -> cur.ctls.firstOrNull { it.id == who }?.let { held.add(logical(it)) }
                 }
             }
-            if (video) {
-                held.addAll(extHeld)
-                if (exLx < -0.4f) held.add("ll"); if (exLx > 0.4f) held.add("lr")
-                if (exLy < -0.4f) held.add("lu"); if (exLy > 0.4f) held.add("ld")
-                if (dx == 0 && dy == 0) { dx = (exRx * 16).toInt(); dy = (exRy * 16).toInt() }
-            }
+            held.addAll(extHeld)
+            if (exLx < -0.4f) held.add("ll"); if (exLx > 0.4f) held.add("lr")
+            if (exLy < -0.4f) held.add("lu"); if (exLy > 0.4f) held.add("ld")
+            if (dx == 0 && dy == 0) { dx = (exRx * 16).toInt(); dy = (exRy * 16).toInt() }
+            if (tilt && dx == 0 && dy == 0) { dx = tiltX.toInt(); dy = tiltY.toInt() }
+            if (held.size > lastHeld) buzz()
+            lastHeld = held.size
             send(held.joinToString(","), dx, dy)
             invalidate()
         }

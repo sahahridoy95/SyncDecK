@@ -199,6 +199,19 @@ class Engine private constructor(private val appCtx: Context) {
 
     /** Sends one remote action to a paired device. Call from a background thread. */
     fun ctl(dev: Device, body: JSONObject): JSONObject {
+        // a Wi-Fi hiccup is retried quietly (twice) before the user ever sees an error
+        var last: Exception? = null
+        for (attempt in 0 until 3) {
+            try { return ctlOnce(dev, body) } catch (e: java.io.IOException) {
+                last = e
+                try { Thread.sleep(300L * (attempt + 1)) } catch (_: InterruptedException) { break }
+            }
+        }
+        Diag.add("ctl failed: " + (last?.message ?: "unknown"))
+        throw last ?: java.io.IOException("no answer")
+    }
+
+    private fun ctlOnce(dev: Device, body: JSONObject): JSONObject {
         val c = open(dev, "POST", "/api/ctl", emptyMap())
         try {
             c.readTimeout = 6000

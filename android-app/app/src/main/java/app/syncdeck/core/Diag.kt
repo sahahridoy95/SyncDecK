@@ -24,6 +24,40 @@ object Diag {
         return sb.toString()
     }
 
+    /** Remembers a crash so the next start can offer to send a report. */
+    fun installCrashHandler(ctx: Context) {
+        val app = ctx.applicationContext
+        val old = Thread.getDefaultUncaughtExceptionHandler()
+        if (old is CrashHandler) return
+        Thread.setDefaultUncaughtExceptionHandler(CrashHandler(app, old))
+    }
+
+    private class CrashHandler(val app: Context, val next: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
+        override fun uncaughtException(t: Thread, e: Throwable) {
+            try {
+                val sw = java.io.StringWriter()
+                e.printStackTrace(java.io.PrintWriter(sw))
+                add("CRASH: " + sw.toString().take(1800))
+                app.getSharedPreferences("diag", Context.MODE_PRIVATE).edit().putString("crash", text(app)).apply()
+            } catch (_: Throwable) {
+            }
+            next?.uncaughtException(t, e)
+        }
+    }
+
+    /** Returns the saved crash report once (and forgets it). */
+    fun takeCrash(ctx: Context): String? {
+        val sp = ctx.getSharedPreferences("diag", Context.MODE_PRIVATE)
+        val s = sp.getString("crash", null) ?: return null
+        sp.edit().remove("crash").apply()
+        return s
+    }
+
+    fun shareText(ctx: Context, body: String) {
+        val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body).putExtra(Intent.EXTRA_SUBJECT, "SyncDecK crash report")
+        try { ctx.startActivity(Intent.createChooser(i, "Send report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+    }
+
     fun share(ctx: Context) {
         val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text(ctx)).putExtra(Intent.EXTRA_SUBJECT, "SyncDecK problem report")
         try { ctx.startActivity(Intent.createChooser(i, "Send report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}

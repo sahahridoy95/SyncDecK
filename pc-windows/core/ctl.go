@@ -164,6 +164,35 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 			out["ok"] = false
 			out["error"] = err.Error()
 		}
+	case "sharelink":
+		real, err := a.Cfg.resolve(q.ID, q.P)
+		if err != nil || !fileExists(real) || isDir(real) {
+			out["ok"] = false
+			out["error"] = "no such file"
+			break
+		}
+		mins := q.N
+		if mins <= 0 || mins > 1440 {
+			mins = 30
+		}
+		out["url"] = fmt.Sprintf("http://%s:%d/s/%s", localIP(), a.HTTPPort, a.newLink("get", real, mins, 3))
+		out["minutes"] = mins
+	case "guest":
+		mins := q.N
+		if mins <= 0 || mins > 240 {
+			mins = 30
+		}
+		out["url"] = fmt.Sprintf("http://%s:%d/drop/%s", localIP(), a.HTTPPort, a.newLink("drop", "", mins, 100000))
+		out["minutes"] = mins
+	case "svc":
+		for k, v := range a.services().Status() {
+			out[k] = v
+		}
+	case "svcset":
+		if err := a.services().Set(q.K, q.N == 1); err != nil {
+			out["ok"] = false
+			out["error"] = err.Error()
+		}
 	case "gameprep":
 		EnsureEngine()
 	case "games":
