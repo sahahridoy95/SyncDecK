@@ -76,6 +76,7 @@ func (a *App) Start() error {
 	}
 	a.srv = &http.Server{Handler: a.Handler()}
 	go a.srv.Serve(ln)
+	a.watchPairs()
 	_ = a.StartInputUDP() // trackpad / game pad; the app still works if the port is busy
 	if err := a.Disc.Start(); err != nil {
 		ln.Close()
@@ -104,6 +105,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/info", a.apiInfo)
 	mux.HandleFunc("/api/pair/request", a.apiPairRequest)
 	mux.HandleFunc("/api/pair/confirm", a.apiPairConfirm)
+	mux.HandleFunc("/api/unpair", a.apiUnpair)
 	mux.HandleFunc("/api/ping", a.apiPing)
 	mux.HandleFunc("/api/shares", a.authed(a.apiShares))
 	mux.HandleFunc("/api/list", a.authed(a.apiList))
@@ -121,6 +123,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/ui/playurl", a.local(a.uiPlayURL))
 	mux.HandleFunc("/ui/download", a.local(a.uiDownload))
 	mux.HandleFunc("/ui/send", a.local(a.uiSend))
+	mux.HandleFunc("/ui/forget", a.local(a.uiForget))
 	mux.HandleFunc("/ui/share/add", a.local(a.uiShareAdd))
 	mux.HandleFunc("/ui/share/remove", a.local(a.uiShareRemove))
 	mux.HandleFunc("/ui/state", a.local(a.uiState))
@@ -223,6 +226,7 @@ func (a *App) apiPairConfirm(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, map[string]any{"ok": false, "error": "cannot save"})
 		return
 	}
+	a.Cfg.dropTwins(Peer{ID: p.PeerID, Name: p.PeerName, Type: p.PeerType})
 	a.pend = nil
 	writeJSON(w, 200, map[string]any{"ok": true, "token": token, "id": a.Self.ID, "name": a.Self.Name, "type": a.Self.Type})
 }
@@ -290,5 +294,9 @@ func (a *App) ConfirmPair(dev Device, code string) error {
 	if token == "" {
 		return errors.New("no token received")
 	}
-	return a.Cfg.AddPeer(Peer{ID: dev.ID, Name: dev.Name, Type: dev.Type, Token: token})
+	if err := a.Cfg.AddPeer(Peer{ID: dev.ID, Name: dev.Name, Type: dev.Type, Token: token}); err != nil {
+		return err
+	}
+	a.Cfg.dropTwins(Peer{ID: dev.ID, Name: dev.Name, Type: dev.Type})
+	return nil
 }

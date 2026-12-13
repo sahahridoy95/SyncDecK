@@ -16,7 +16,7 @@ import (
 // The game streaming engine (ffmpeg) is fetched once, by the app itself, the first time a phone or TV
 // asks to play a PC game. It then lives in the user's own app-data folder and is reused.
 
-const engineURL = "https://github.com/sahahridoy95/SyncDecK/releases/latest/download/ffmpeg-engine.zip"
+const engineURL = "https://github.com/sahahridoy95/SyncDecK/releases/download/engine/ffmpeg-engine.zip"
 
 type engineInfo struct {
 	mu    sync.Mutex

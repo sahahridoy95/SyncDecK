@@ -109,7 +109,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Checksums and size guard
+      - name: Checks, and the release text (build number, what is new, checksums)
         env:
           MSG: ${{ github.event.head_commit.message }}
         run: |
@@ -118,9 +118,36 @@ jobs:
             sz=$(stat -c %s "$f"); echo "$f $sz bytes"
             test "$sz" -lt 62914560 || { echo "::error::$f is larger than 60 MB"; exit 1; }
           done
-          sha256sum SyncDecK-phone.apk SyncDecK-tv.apk SyncDecK-Setup.exe ffmpeg-engine.zip > SHA256SUMS.txt || sha256sum SyncDecK-phone.apk SyncDecK-tv.apk > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-          printf '%s\n' "$MSG" | head -n 12 | sed 's/^/  /' > ../notes.txt
+          {
+            echo "build=${{ github.run_number }}"
+            echo
+            echo "Always the newest version. The apps update themselves from here."
+            echo "Phone: SyncDecK-phone.apk. TV: SyncDecK-tv.apk. Windows: SyncDecK-Setup.exe."
+            echo
+            echo "What's new:"
+            printf '%s\n' "$MSG" | head -n 1
+            echo
+            echo "Checksums (the apps check these before installing):"
+            for f in SyncDecK-phone.apk SyncDecK-tv.apk SyncDecK-Setup.exe; do echo "sha256 $(sha256sum "$f" | cut -d' ' -f1) $f"; done
+          } > ../body.md
+          cat ../body.md
+      - name: Keep the game engine in its own release (so the main release shows only 3 files)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -f dist/ffmpeg-engine.zip ]; then
+            gh release view engine >/dev/null 2>&1 || gh release create engine --title "SyncDecK game engine (used by the PC app, do not download)" --notes "The PC app fetches this file by itself the first time someone plays a PC game." --latest=false
+            gh release upload engine dist/ffmpeg-engine.zip --clobber
+          fi
+      - name: Remove leftover extra files from the main release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for f in ffmpeg-engine.zip SHA256SUMS.txt SyncDecK.exe SyncDecK-android.apk; do
+            gh release delete-asset latest "$f" -y 2>/dev/null || true
+          done
       - name: Publish the "latest" release (replaced automatically on every build)
         uses: softprops/action-gh-release@v2
         with:
@@ -129,17 +156,8 @@ jobs:
           target_commitish: ${{ github.sha }}
           make_latest: true
           overwrite_files: true
-          body: |
-            build=${{ github.run_number }}
-
-            Always the newest version. The apps update themselves from here.
-            Phone: SyncDecK-phone.apk. TV: SyncDecK-tv.apk. Windows: SyncDecK-Setup.exe.
-
-            What's new:
-            ${{ github.event.head_commit.message }}
+          body_path: body.md
           files: |
             dist/SyncDecK-phone.apk
             dist/SyncDecK-tv.apk
             dist/SyncDecK-Setup.exe
-            dist/ffmpeg-engine.zip
-            dist/SHA256SUMS.txt

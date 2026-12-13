@@ -54,6 +54,21 @@ class Config(ctx: Context) {
         sp.edit().putString("peers", o.toString()).apply()
     }
 
+    @Synchronized
+    fun removePeers(ids: Collection<String>) {
+        val all = peers().toMutableMap()
+        if (!all.keys.removeAll(ids.toSet())) return
+        val o = JSONObject()
+        for ((k, v) in all) o.put(k, JSONObject().put("name", v.name).put("type", v.type).put("token", v.token))
+        sp.edit().putString("peers", o.toString()).apply()
+    }
+
+    /** Old copies of the same device (same name and kind, older id after a reinstall) are not kept. */
+    @Synchronized
+    fun dropTwins(keep: Peer) {
+        removePeers(peers().values.filter { it.id != keep.id && it.type == keep.type && it.name.equals(keep.name, true) }.map { it.id })
+    }
+
     /** "auto" | "10" | "25" | "unlimited" */
     var speedCap: String
         get() = sp.getString("speedCap", "auto") ?: "auto"

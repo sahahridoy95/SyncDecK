@@ -47,6 +47,8 @@ class MainActivity : Activity() {
     private var lastSig = ""
     private var themeSig = ""
     private var updateBox: LinearLayout? = null
+    private var heroTitle: TextView? = null
+    private var heroSub: TextView? = null
     private var updateInfo: Updater.Info? = null
 
     private val tick = object : Runnable {
@@ -156,7 +158,16 @@ class MainActivity : Activity() {
         box.addView(kit.text("New version ready", 16f, bold = true))
         if (i.notes.isNotEmpty()) box.addView(kit.text(i.notes, 12f, Theme.MUTED), kit.lp(top = 6))
         val b = kit.button("Update now", true) {}
-        b.setOnClickListener { Updater.run(this, i) { b.text = it } }
+        val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = View.GONE
+            progressTintList = android.content.res.ColorStateList.valueOf(Theme.ACCENT)
+        }
+        b.setOnClickListener {
+            bar.visibility = View.VISIBLE
+            Updater.run(this, i, { p -> bar.progress = p }) { b.text = it }
+        }
+        box.addView(bar, kit.lp(top = 10))
         box.addView(b, kit.lp(top = 10))
     }
 
@@ -176,7 +187,7 @@ class MainActivity : Activity() {
         tab = i
         lastTab = i
         lastSig = ""
-        banner = null; updateBox = null; offCard = null; tvCard = null; devicesBox = null; transfersBox = null; shareBtn = null
+        banner = null; updateBox = null; heroTitle = null; heroSub = null; offCard = null; tvCard = null; devicesBox = null; transfersBox = null; shareBtn = null
         tabBar.removeAllViews()
         val names = listOf("Home", "Transfers", "Settings")
         for ((n, label) in names.withIndex()) {
@@ -247,7 +258,17 @@ class MainActivity : Activity() {
             }, kit.lp(top = 10))
             root.addView(tvCard, kit.lp(top = 14))
         }
-        root.addView(quickRow(), kit.lp(top = 16))
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(kit.dp(18), kit.dp(16), kit.dp(18), kit.dp(16))
+            background = kit.shape(Theme.ACCENT, Theme.ACCENT, 0, 18)
+        }
+        heroTitle = kit.text("Looking for devices", 20f, Theme.BG, true)
+        heroSub = kit.text("Everything stays on your Wi-Fi", 13f, Theme.BG)
+        hero.addView(heroTitle!!)
+        hero.addView(heroSub!!, kit.lp(top = 2))
+        root.addView(hero, kit.lp(top = 16))
+        root.addView(quickRow(), kit.lp(top = 12))
         root.addView(kit.section("On this Wi-Fi"), kit.lp(top = 20, bottom = 8))
         devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(devicesBox)
@@ -323,6 +344,9 @@ class MainActivity : Activity() {
         val online = engine.discovery.online()
         val ids = online.map { it.id }.toSet()
         val offline = engine.config.peers().values.filter { it.id !in ids }
+        val conn = online.count { engine.config.isPaired(it.id) }
+        heroTitle?.text = if (online.isEmpty()) "Looking for devices" else "${online.size} device(s) here"
+        heroSub?.text = if (online.isEmpty()) "Open SyncDecK on another device on this Wi-Fi" else "$conn connected, ${online.size - conn} new"
         val sig = tab.toString() + online.joinToString { it.id + engine.config.isPaired(it.id) } + "|" + offline.joinToString { it.id }
         if (sig == lastSig) return
         lastSig = sig
@@ -330,6 +354,10 @@ class MainActivity : Activity() {
         for (d in online) box.addView(deviceView(d.name, d.type, engine.config.isPaired(d.id), true, d))
         for (o in offline) box.addView(deviceView(o.name, o.type, true, false, null))
         if (box.childCount == 0) box.addView(kit.text("Open SyncDecK on another device on this Wi-Fi.", 14f, Theme.MUTED))
+        if (offline.isNotEmpty()) box.addView(kit.text("Clear ${offline.size} offline device(s) from the list", 13f, Theme.ACCENT).also {
+            it.setPadding(kit.dp(4), kit.dp(12), kit.dp(4), kit.dp(12))
+            kit.clickable(it, 10) { confirmForget("all offline devices", offline.map { o -> o.id }) }
+        })
     }
 
     private fun showTransfers(box: LinearLayout) {
@@ -369,6 +397,13 @@ class MainActivity : Activity() {
         info.addView(kit.text(name, 17f, bold = true))
         info.addView(kit.text("${typeName(type)}  -  $status", 13f, if (paired && online) Theme.OK else if (paired) Theme.MUTED else Theme.ACCENT))
         v.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        if (paired) {
+            val id = dev?.id ?: engine.config.peers().values.firstOrNull { it.name == name && it.type == type }?.id
+            v.addView(kit.text("Forget", 13f, Theme.MUTED).also {
+                it.setPadding(kit.dp(12), kit.dp(10), kit.dp(12), kit.dp(10))
+                kit.clickable(it, 10) { if (id != null) confirmForget(name, listOf(id)) }
+            })
+        }
         kit.clickable(v, 16) {
             if (dev == null) return@clickable
             if (!paired) startPair(dev)
@@ -376,6 +411,13 @@ class MainActivity : Activity() {
         }
         v.layoutParams = kit.lp(top = 4, bottom = 4)
         return v
+    }
+
+    private fun confirmForget(label: String, ids: List<String>) {
+        android.app.AlertDialog.Builder(this).setTitle("Forget $label?")
+            .setMessage("It will not be connected any more. You can pair again anytime.")
+            .setPositiveButton("Forget") { _, _ -> engine.forget(ids); lastSig = ""; refresh() }
+            .setNegativeButton("Cancel", null).show()
     }
 
     // ---------- pairing ----------

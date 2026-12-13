@@ -14,7 +14,7 @@ import java.net.URL
 
 /** Finds a newer version on GitHub and installs it from inside the app. */
 object Updater {
-    class Info(val build: Int, val apk: String?, val sums: String? = null, val notes: String = "")
+    class Info(val build: Int, val apk: String?, val sha: String? = null, val notes: String = "")
 
     private val asset get() = if (BuildConfig.TV) "SyncDecK-tv.apk" else "SyncDecK-phone.apk"
 
@@ -29,15 +29,15 @@ object Updater {
             c.disconnect()
             val build = Regex("build=(\\d+)").find(j.optString("body"))?.groupValues?.get(1)?.toIntOrNull() ?: 0
             var apk: String? = null
-            var sums: String? = null
             val arr = j.optJSONArray("assets")
             if (arr != null) for (i in 0 until arr.length()) {
                 val a = arr.getJSONObject(i)
                 if (a.optString("name") == asset) apk = a.optString("browser_download_url")
-                if (a.optString("name") == "SHA256SUMS.txt") sums = a.optString("browser_download_url")
             }
-            val notes = j.optString("body").substringAfter("What's new", "").trim().lines().filter { it.isNotBlank() }.take(6).joinToString("\n")
-            Info(build, apk, sums, notes)
+            val body = j.optString("body")
+            val sha = Regex("(?m)^sha256\\s+([0-9a-fA-F]{64})\\s+(\\S+)").findAll(body).firstOrNull { it.groupValues[2] == asset }?.groupValues?.get(1)?.lowercase()
+            val notes = body.substringAfter("What's new:", "").substringBefore("Checksums").trim().lines().filter { it.isNotBlank() }.take(4).joinToString("\n")
+            Info(build, apk, sha, notes)
         }
     } catch (e: Exception) {
         null
@@ -46,7 +46,7 @@ object Updater {
     fun isNewer(i: Info?) = i != null && i.apk != null && i.build > BuildConfig.VERSION_CODE
 
     /** Blocking. Saves the new APK (continuing a half download if there is one), checks it, and returns it, or null. */
-    fun download(act: Activity, i: Info): File? = try {
+    fun download(act: Activity, i: Info, progress: (Int) -> Unit = {}): File? = try {
         val dir = act.getExternalFilesDir(null) ?: act.cacheDir
         val f = File(dir, "update.apk")
         val part = File(dir, "update-${i.build}-$asset.part")
@@ -64,7 +64,21 @@ object Updater {
                 if (code == 416) { ok = true; break } // already complete
                 if (code != 200 && code != 206) continue
                 val append = code == 206 && have > 0
-                c.inputStream.use { inp -> java.io.FileOutputStream(part, append).use { inp.copyTo(it) } }
+                val total = c.contentLengthLong.let { if (it > 0) it + (if (append) have else 0L) else 0L }
+                var got = if (append) have else 0L
+                var last = -1
+                c.inputStream.use { inp ->
+                    java.io.FileOutputStream(part, append).use { out ->
+                        val buf = ByteArray(65536)
+                        while (true) {
+                            val n = inp.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            got += n
+                            if (total > 0) { val p = (got * 100 / total).toInt(); if (p != last) { last = p; progress(p) } }
+                        }
+                    }
+                }
                 ok = true
                 break
             } catch (_: Exception) {
@@ -81,21 +95,15 @@ object Updater {
         null
     }
 
-    /** The release lists the SHA-256 of every file. A broken or swapped download never gets installed. */
+    /** The release text lists the SHA-256 of the file. A broken or swapped download never gets installed. */
     private fun matches(file: File, i: Info): Boolean {
-        val u = i.sums ?: return true // older release without a list
+        val want = i.sha ?: return true // older release without a list
         return try {
-            val c = URL(u).openConnection() as HttpURLConnection
-            c.connectTimeout = 8000
-            c.readTimeout = 8000
-            val txt = c.inputStream.bufferedReader().use { it.readText() }
-            c.disconnect()
-            val want = txt.lines().firstOrNull { it.trim().endsWith(asset) }?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.lowercase() ?: return true
             val md = java.security.MessageDigest.getInstance("SHA-256")
             file.inputStream().use { inp -> val b = ByteArray(65536); while (true) { val n = inp.read(b); if (n < 0) break; md.update(b, 0, n) } }
             md.digest().joinToString("") { "%02x".format(it) } == want
         } catch (_: Exception) {
-            true // cannot reach the list: the Android installer still checks the signature
+            true
         }
     }
 
@@ -164,12 +172,13 @@ object Updater {
      * The whole update in one call: download, install, and tell the user in plain words what happened.
      * [say] is called on the UI thread with short status text.
      */
-    fun run(act: Activity, i: Info, say: (String) -> Unit) {
-        say("Downloading...")
+    fun run(act: Activity, i: Info, progress: (Int) -> Unit = {}, say: (String) -> Unit) {
+        say("Downloading 0%")
         Thread {
-            val f = download(act, i)
+            val f = download(act, i) { p -> act.runOnUiThread { progress(p); say("Downloading $p%") } }
             act.runOnUiThread {
                 if (f == null) { say("Download failed. Tap to try again"); return@runOnUiThread }
+                progress(100)
                 say("Installing...")
                 val started = install(act, f) { err, conflict ->
                     act.runOnUiThread {

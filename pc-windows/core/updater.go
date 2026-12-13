@@ -1,6 +1,8 @@
 package core
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -9,8 +11,24 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 )
+
+// sumRe reads the checksum lines the release text carries: "sha256 <64 hex> <file name>".
+var sumRe = regexp.MustCompile(`(?m)^sha256\s+([0-9a-fA-F]{64})\s+(\S+)`)
+
+// updState is what the Update screen shows while a new version is coming in.
+var updState struct {
+	sync.Mutex
+	Busy  bool
+	Pct   int
+	Text  string
+	Error string
+}
+
+func setUpd(f func()) { updState.Lock(); f(); updState.Unlock() }
 
 var buildRe = regexp.MustCompile(`build=(\d+)`)
 
@@ -19,6 +37,7 @@ type latestInfo struct {
 	Build int
 	Name  string
 	Asset string
+	Sum   string
 	Err   string
 }
 
@@ -54,6 +73,11 @@ func latest() latestInfo {
 	if m := buildRe.FindStringSubmatch(rel.Body); m != nil {
 		info.Build, _ = strconv.Atoi(m[1])
 	}
+	for _, m := range sumRe.FindAllStringSubmatch(rel.Body, -1) {
+		if m[2] == "SyncDecK-Setup.exe" {
+			info.Sum = strings.ToLower(m[1])
+		}
+	}
 	for _, a := range rel.Assets {
 		if a.Name == "SyncDecK-Setup.exe" {
 			info.Asset = a.URL
@@ -68,6 +92,12 @@ func (i latestInfo) newer() bool {
 
 // uiUpdate: GET tells if a newer version exists; POST ?apply=1 downloads it and installs it silently.
 func (a *App) uiUpdate(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("status") == "1" {
+		updState.Lock()
+		defer updState.Unlock()
+		writeJSON(w, 200, map[string]any{"ok": true, "busy": updState.Busy, "pct": updState.Pct, "text": updState.Text, "error": updState.Error})
+		return
+	}
 	info := latest()
 	if !info.OK {
 		writeJSON(w, 200, map[string]any{"ok": false, "error": info.Err})
@@ -78,12 +108,25 @@ func (a *App) uiUpdate(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, map[string]any{"ok": false, "error": "You already have the latest version"})
 			return
 		}
-		if err := a.applyUpdate(info); err != nil {
-			writeJSON(w, 200, map[string]any{"ok": false, "error": err.Error()})
+		updState.Lock()
+		if updState.Busy {
+			updState.Unlock()
+			writeJSON(w, 200, map[string]any{"ok": true, "installing": true})
 			return
 		}
+		updState.Busy, updState.Pct, updState.Text, updState.Error = true, 0, "Downloading", ""
+		updState.Unlock()
+		go func() {
+			err := a.applyUpdate(info)
+			if err != nil {
+				setUpd(func() { updState.Busy, updState.Error = false, err.Error() })
+				return
+			}
+			setUpd(func() { updState.Pct, updState.Text = 100, "Installing, the app restarts by itself" })
+			time.Sleep(1500 * time.Millisecond)
+			os.Exit(0)
+		}()
 		writeJSON(w, 200, map[string]any{"ok": true, "installing": true})
-		go func() { time.Sleep(1500 * time.Millisecond); os.Exit(0) }()
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true, "current": Version, "build": info.Build, "latest": info.Name, "newer": info.newer()})
@@ -104,10 +147,17 @@ func (a *App) applyUpdate(info latestInfo) error {
 	if err != nil {
 		return errors.New("cannot save the update")
 	}
-	n, err := io.Copy(f, resp.Body)
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(f, h), &countReader{r: resp.Body, total: resp.ContentLength, cb: func(p int) {
+		setUpd(func() { updState.Pct = p })
+	}})
 	f.Close()
 	if err != nil || n < 1_000_000 {
 		return errors.New("download incomplete")
+	}
+	if info.Sum != "" && hex.EncodeToString(h.Sum(nil)) != info.Sum {
+		os.Remove(path)
+		return errors.New("the download did not match, try again")
 	}
 	return osRunInstaller(path)
 }

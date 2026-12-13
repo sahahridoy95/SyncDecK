@@ -72,6 +72,7 @@ class Engine private constructor(private val appCtx: Context) {
         } catch (_: Exception) {
         }
         discovery.start()
+        watchPairs()
     }
 
     @Synchronized
@@ -129,6 +130,7 @@ class Engine private constructor(private val appCtx: Context) {
         }
         val token = Config.randHex(32)
         config.addPeer(Peer(p.peerId, p.peerName, p.peerType, token))
+        config.dropTwins(Peer(p.peerId, p.peerName, p.peerType, token))
         pending = null
         return Reply(200, JSONObject().put("ok", true).put("token", token)
             .put("id", self.id).put("name", self.name).put("type", self.type))
@@ -138,6 +140,47 @@ class Engine private constructor(private val appCtx: Context) {
     fun onPing(peerId: String?, token: String?): Reply =
         if (!config.active()) reply(503, false, "switched off") else
         if (config.checkToken(peerId ?: "", token ?: "")) reply(200, true) else reply(401, false)
+
+    /** The other device says it forgot us, so we forget it too. */
+    fun onUnpair(peerId: String?, token: String?): Reply {
+        if (!config.checkToken(peerId ?: "", token ?: "")) return reply(401, false)
+        config.removePeers(listOf(peerId ?: ""))
+        return reply(200, true)
+    }
+
+    /** Forgets devices here and tells the ones that are online to forget us. Call from the UI; it does its own thread. */
+    fun forget(ids: Collection<String>) {
+        val jobs = ids.mapNotNull { id -> discovery.online().firstOrNull { it.id == id }?.let { it to authHeaders(it) } }
+        config.removePeers(ids)
+        if (jobs.isNotEmpty()) Thread {
+            for ((d, h) in jobs) try {
+                val c = URL("http://${d.ip}:${d.port}/api/unpair").openConnection() as HttpURLConnection
+                c.connectTimeout = 2000; c.readTimeout = 2000; c.requestMethod = "POST"
+                for ((k, v) in h) c.setRequestProperty(k, v)
+                c.responseCode; c.disconnect()
+            } catch (_: Exception) {}
+        }.start()
+    }
+
+    /** Every half minute: a trusted device that no longer trusts us (it was reinstalled) is dropped, so the list is honest. */
+    private fun watchPairs() {
+        Thread {
+            while (started) {
+                try { Thread.sleep(30_000) } catch (_: InterruptedException) { return@Thread }
+                if (!config.active()) continue
+                for (d in discovery.online()) {
+                    if (!config.isPaired(d.id)) continue
+                    try {
+                        val c = open(d, "GET", "/api/ping", emptyMap())
+                        c.connectTimeout = 3000; c.readTimeout = 3000
+                        val code = c.responseCode
+                        c.disconnect()
+                        if (code == 401) config.removePeers(listOf(d.id))
+                    } catch (_: Exception) {}
+                }
+            }
+        }.also { it.isDaemon = true }.start()
+    }
 
     /** (code, name of the device that asked) while a pairing is waiting. */
     @Synchronized
@@ -187,6 +230,7 @@ class Engine private constructor(private val appCtx: Context) {
         val token = r.body.optString("token")
         if (r.status == 200 && token.isNotEmpty()) {
             config.addPeer(Peer(dev.id, dev.name, dev.type, token))
+            config.dropTwins(Peer(dev.id, dev.name, dev.type, token))
             null
         } else {
             r.body.optString("error").ifEmpty { "Pairing failed" }
@@ -436,6 +480,7 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
                 "/api/pair/request" -> return if (post) out(e.onPairRequest(body(session))) else err(400, "bad request")
                 "/api/pair/confirm" -> return if (post) out(e.onPairConfirm(body(session))) else err(400, "bad request")
                 "/api/ping" -> return out(e.onPing(session.headers["x-peer-id"], session.headers["x-token"]))
+                "/api/unpair" -> return if (post) out(e.onUnpair(session.headers["x-peer-id"], session.headers["x-token"])) else err(400, "bad request")
                 "/api/ctl" -> {
                     if (!e.config.active()) return err(503, "switched off")
                     authPeer(session) ?: return err(401, "not paired")

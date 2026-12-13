@@ -143,17 +143,6 @@ class GamepadActivity : Activity() {
         if (!Kit.isTv) {
             bar.addView(name, kit.weight(6, 6))
             bar.addView(editBtn, kit.weight(6, 6))
-            sm = getSystemService(SENSOR_SERVICE) as? android.hardware.SensorManager
-            if (sm?.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE) != null) {
-                val tiltBtn = kit.button("Tilt aim") {}
-                tiltBtn.setOnClickListener {
-                    tilt = !tilt
-                    tiltBtn.text = if (tilt) "Tilt: on" else "Tilt aim"
-                    if (tilt) sm?.registerListener(gyro, sm?.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE), android.hardware.SensorManager.SENSOR_DELAY_GAME)
-                    else { sm?.unregisterListener(gyro); tiltX = 0f; tiltY = 0f }
-                }
-                bar.addView(tiltBtn, kit.weight(6, 6))
-            }
         }
         bar.addView(kit.button("Exit") { finish() }, kit.weight(6, 6))
         root.addView(bar, FrameLayout.LayoutParams(kit.dp(560), -2, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = kit.dp(4) })
