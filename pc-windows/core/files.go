@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ---------- shared folders (config) ----------
@@ -334,41 +335,77 @@ func (a *App) getJSON(dev Device, p string, q url.Values) (map[string]any, error
 	return out, nil
 }
 
-// Download pulls one file to Downloads\SyncDecK in the background.
+// Download pulls one file to Downloads\SyncDecK in the background. If the connection drops it
+// asks the other device to continue from where it stopped (up to three more tries).
 func (a *App) Download(dev Device, share, rel string) {
 	name := path.Base(rel)
 	tr := a.Tr.Add(name, dev.Name, "down", 0)
 	go func() {
-		req, err := a.authReq("GET", devURL(dev, "/api/file", url.Values{"share": {share}, "path": {rel}}), nil, dev)
-		if err != nil {
-			a.Tr.Finish(tr, err)
-			return
-		}
-		resp, err := a.stream.Do(req)
-		if err != nil {
-			a.Tr.Finish(tr, err)
-			return
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != 200 {
-			a.Tr.Finish(tr, errors.New("device refused"))
-			return
-		}
-		tr.Total = resp.ContentLength
 		dst := uniquePath(downloadDir(), name)
 		f, err := os.Create(dst + ".part")
 		if err != nil {
 			a.Tr.Finish(tr, err)
 			return
 		}
-		_, err = io.Copy(f, &throttledReader{r: resp.Body, lim: a.Lim, cb: func(n int) { a.Tr.Progress(tr, n) }, gate: func() error { return a.Tr.Gate(tr) }})
-		f.Close()
-		if err == nil && resp.ContentLength >= 0 && tr.Done != resp.ContentLength {
-			err = errors.New("incomplete")
+		total := int64(-1)
+		var lastErr error
+		for attempt := 0; attempt < 4; attempt++ {
+			if attempt > 0 {
+				time.Sleep(time.Duration(attempt) * 2 * time.Second)
+				if a.Tr.Gate(tr) != nil {
+					lastErr = errCancelled
+					break
+				}
+			}
+			have := a.Tr.Have(tr)
+			req, e := a.authReq("GET", devURL(dev, "/api/file", url.Values{"share": {share}, "path": {rel}}), nil, dev)
+			if e != nil {
+				lastErr = e
+				break
+			}
+			if have > 0 {
+				req.Header.Set("Range", fmt.Sprintf("bytes=%d-", have))
+			}
+			resp, e := a.stream.Do(req)
+			if e != nil {
+				lastErr = e
+				continue
+			}
+			if have > 0 && resp.StatusCode == http.StatusOK { // range ignored: start again from zero
+				_ = f.Truncate(0)
+				_, _ = f.Seek(0, io.SeekStart)
+				a.Tr.Reset(tr)
+				have = 0
+			} else if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+				resp.Body.Close()
+				lastErr = errors.New("device refused")
+				if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+					break
+				}
+				continue
+			}
+			if total < 0 && resp.ContentLength >= 0 {
+				total = have + resp.ContentLength
+				tr.Total = total
+			}
+			_, e = io.Copy(f, &throttledReader{r: resp.Body, lim: a.Lim, cb: func(n int) { a.Tr.Progress(tr, n) }, gate: func() error { return a.Tr.Gate(tr) }})
+			resp.Body.Close()
+			if e == nil {
+				lastErr = nil
+				break
+			}
+			lastErr = e
+			if e == errCancelled {
+				break
+			}
 		}
-		if err != nil {
+		f.Close()
+		if lastErr == nil && total >= 0 && a.Tr.Have(tr) != total {
+			lastErr = errors.New("incomplete")
+		}
+		if lastErr != nil {
 			os.Remove(dst + ".part")
-			a.Tr.Finish(tr, err)
+			a.Tr.Finish(tr, lastErr)
 			return
 		}
 		a.Tr.Finish(tr, os.Rename(dst+".part", dst))

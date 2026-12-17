@@ -103,6 +103,7 @@ t.appendChild(el("span","pill"+(d.paired&&online?" ok":""),d.paired?(online?"Con
 const a=el("div","acts");
 if(d.paired&&online){a.appendChild(btn("Files",()=>openBrowse(d,"",""),"sm"));
 a.appendChild(btn("Send",async()=>{const r=await api("/ui/send",{id:d.id});if(!r.ok)alert(r.j.error||"Failed")},"sm ghost"));
+a.appendChild(btn("Send folder",async()=>{const r=await api("/ui/sendzip",{id:d.id});if(!r.ok)alert(r.j.error||"Failed")},"sm ghost"));
 a.appendChild(btn("Control",()=>{remoteId=d.id;sub="remote";go("control")},"sm ghost"))}
 else if(!d.paired&&online)a.appendChild(btn("Pair",()=>startPair(d),"sm"));
 if(d.paired)a.appendChild(btn("Rename",async()=>{const nk=prompt("Nickname for this device (empty = original name)",d.nick||d.name);if(nk===null)return;const cs=["","#22C55E","#3B82F6","#F59E0B","#8B5CF6","#EF4444"];const ci=cs.indexOf(d.color||"");await api("/ui/peerstyle",{id:d.id,nick:nk==d.name?"":nk,color:cs[(ci+1)%cs.length]});lastKey="";tick()},"sm ghost"));
@@ -172,6 +173,7 @@ const jc=el("div","card");jc.appendChild(el("h2","","Cleaner"));
 if(junk==null){jc.appendChild(el("div","empty","Finds old temporary files (older than 2 days) in this PC's temp folder. Nothing is deleted until you confirm."));jc.appendChild(btn("Scan",async()=>{const r=await api("/ui/junk");junk=r.j;lastKey="";render()}))}
 else if(!junk.count)jc.appendChild(el("div","empty",junk.msg||"No old temporary files found."));
 else{jc.appendChild(el("div","",junk.count+" old file(s), "+fmt(junk.bytes)+" can be removed."));const b3=btn("Clean now",async()=>{if(!confirm("Delete "+junk.count+" old temporary files ("+fmt(junk.bytes)+")?"))return;const r=await api("/ui/junk",{});junk={count:0,bytes:0,msg:"Cleaned "+r.j.deleted+" file(s), freed "+fmt(r.j.freed||0)+"."};lastKey="";render()});b3.style.marginTop="8px";jc.appendChild(b3)}
+const fm=btn("Free app memory",async()=>{const r=await api("/ui/freemem",{});fm.textContent="Freed "+fmt(r.j.freed||0)+" (only SyncDecK's own memory)"},"ghost sm");fm.style.marginTop="8px";fm.style.marginLeft="8px";jc.appendChild(fm);
 p.appendChild(jc);
 const hc=el("div","card");hc.appendChild(el("h2","","App health"));
 if(!health){hc.appendChild(el("div","empty","Checks settings, disk, memory, network rules and paired devices, and fixes what it safely can."));hc.appendChild(btn("Check now",runHealth))}
@@ -189,7 +191,11 @@ if(!remoteId||!d.find(x=>x.id==remoteId))remoteId=d[0].id;
 const top=el("div","lg");top.style.marginBottom="14px";top.appendChild(devPicker(v=>{remoteId=v},remoteId));
 top.appendChild(btn("Test my controls",runCtlTest,"sm ghost"));
 const er=el("span","err");er.id="rerr";top.appendChild(er);p.appendChild(top);
-const box=el("div");p.appendChild(box);if(ctlTest){const c=el("div","card");c.appendChild(el("h2","","Control test"));c.appendChild(el("div","",ctlTest));box.appendChild(c)}renderRemote(box)}
+const box=el("div");p.appendChild(box);if(ctlTest){const c=el("div","card");c.appendChild(el("h2","","Control test"));c.appendChild(el("div","",ctlTest));box.appendChild(c)}renderRemote(box);renderPins(box)}
+async function renderPins(box){const c=el("div","card");c.appendChild(el("h2","","Pinned texts"));const r=await api("/ui/pins");const list=(r.j&&r.j.pins)||[];
+const add=el("input");add.type="text";add.placeholder="Pin a text (address, link, code...)";add.style.width="70%";c.appendChild(add);c.appendChild(btn("Pin",async()=>{if(add.value.trim()){await api("/ui/pins",{add:add.value});lastKey="";render()}},"sm"));
+list.forEach((t,i)=>{const row=el("div","row");row.appendChild(el("div","n",t.length>80?t.slice(0,80)+"...":t));row.appendChild(btn("Send",async()=>{const x=await api("/ui/pins",{send:{id:remoteId,text:t}});$("rerr").textContent=x.ok?"Sent to the device clipboard":(x.j.error||"Failed")},"sm ghost"));row.appendChild(btn("Remove",async()=>{await api("/ui/pins",{del:i});lastKey="";render()},"sm ghost"));c.appendChild(row)});
+if(!list.length)c.appendChild(el("div","empty","Nothing pinned yet."));box.appendChild(c)}
 function renderPlay(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Play"));const d=paired();
 if(!d.length){p.appendChild(el("div","card empty","Pair with a device first (Devices page)."));return}
 if(!remoteId||!d.find(x=>x.id==remoteId))remoteId=d[0].id;
@@ -216,7 +222,7 @@ ac.appendChild(btn("Load app list",async()=>{al.innerHTML="";const j=await ctl({
 
 function renderScreen(p){const top=el("div","lg");const img=el("img","screen");img.alt="";
 top.appendChild(btn("Watch screen",async()=>{const r=await api("/ui/screenurl?id="+remoteId);if(r.ok)img.src=r.j.url;else alert(r.j.error||"Failed")}));
-top.appendChild(btn("Stop",()=>{img.removeAttribute("src")},"ghost"));p.appendChild(top);
+top.appendChild(btn("Stop",()=>{img.removeAttribute("src")},"ghost"));top.appendChild(btn("Screenshot",async()=>{const r=await api("/ui/shot?id="+remoteId);$("rerr").textContent=r.ok?"Saved "+r.j.name+" in Downloads/SyncDecK":(r.j.error||"Failed")},"ghost"));p.appendChild(top);
 const h=el("div","empty","The other device must be sharing its screen (a phone asks you to allow it first).");h.style.margin="10px 0";p.appendChild(h);p.appendChild(img)}
 
 const padBtns=[["a","A / Cross"],["b","B / Circle"],["x","X / Square"],["y","Y / Triangle"],["lb","LB / L1"],["rb","RB / R1"],["lt","LT / L2"],["rt","RT / R2"],["back","Back / Select"],["start","Start"],["ls","L stick press"],["rs","R stick press"],["up","D-pad up"],["down","D-pad down"],["left","D-pad left"],["right","D-pad right"],["lu","Left stick up"],["ld","Left stick down"],["ll","Left stick left"],["lr","Left stick right"]];
@@ -259,7 +265,7 @@ p.appendChild(c)});
 let c=el("div","card");c.appendChild(el("h2","","Other devices may"));let r2=el("div","lg");
 [[false,"Only read"],[true,"Read and change files"]].forEach(([v,t])=>{const x=el("div","chip"+(!!s.write==v?" on":""),t);x.onclick=async()=>{await api("/ui/svc",{write:v});renderShare()};r2.appendChild(x)});c.appendChild(r2);p.appendChild(c);
 c=el("div","card");c.appendChild(el("h2","","Guest drop link"));c.appendChild(el("div","","Someone without the app can send files to this PC from their browser for 30 minutes."));
-const g=el("div","lg");g.style.marginTop="10px";const out=el("b","");g.appendChild(btn("Make a link",async()=>{const x=await api("/ui/svc",{guest:30});if(x.j&&x.j.url)out.textContent=x.j.url;else out.textContent="Could not make a link"}));g.appendChild(out);c.appendChild(g);p.appendChild(c)}
+const g=el("div","lg");g.style.marginTop="10px";const out=el("b","");g.appendChild(btn("Make a link",async()=>{const x=await api("/ui/svc",{guest:30});if(x.j&&x.j.url){out.textContent=x.j.url;const q=await api("/ui/qr?t="+encodeURIComponent(x.j.url));if(q.ok){qrBox.innerHTML="";const im=el("img");im.width=200;im.height=200;im.alt="QR code for the guest link";im.src="data:image/svg+xml;utf8,"+encodeURIComponent(q.j.svg);qrBox.appendChild(im);qrBox.appendChild(el("div","lbl","Scan with a phone camera"))}}else out.textContent="Could not make a link"}));g.appendChild(out);c.appendChild(g);const qrBox=el("div");qrBox.style.marginTop="10px";c.appendChild(qrBox);p.appendChild(c)}
 function aboutCard(p){const c=el("div","card");c.appendChild(el("h2","","About and updates"));
 c.appendChild(el("div","","Free, open-source, no cloud. Your devices talk to each other over your own Wi-Fi."));
 const kv=el("div","kv");kv.style.marginTop="14px";[["Version",S.settings.version],["Developer","Hridoy Saha"],["Made with","Claude and GitHub"]].forEach(([a,b])=>{kv.appendChild(el("div","lbl",a));kv.appendChild(el("div","",b))});c.appendChild(kv);

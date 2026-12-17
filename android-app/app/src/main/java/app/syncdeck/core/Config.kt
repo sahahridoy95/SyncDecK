@@ -160,6 +160,14 @@ class Config(ctx: Context) {
 
     fun isPaired(id: String) = peers().containsKey(id)
 
+    /** The nickname the user gave a device (empty when none). */
+    fun nick(id: String): String = sp.getString("nick_$id", "") ?: ""
+
+    fun setNick(id: String, nick: String) {
+        val n = nick.trim().take(40)
+        sp.edit().apply { if (n.isEmpty()) remove("nick_$id") else putString("nick_$id", n) }.apply()
+    }
+
     fun checkToken(id: String, token: String) =
         token.isNotEmpty() && peers()[id]?.token == token
 

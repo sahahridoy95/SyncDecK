@@ -50,6 +50,12 @@ func (t *Transfers) Add(name, peer, dir string, total int64) *Transfer {
 	return x
 }
 
+// Have is how many bytes this transfer has moved so far.
+func (t *Transfers) Have(x *Transfer) int64 { return atomic.LoadInt64(&x.Done) }
+
+// Reset sets the byte counter back to zero (used when a download has to start over).
+func (t *Transfers) Reset(x *Transfer) { atomic.StoreInt64(&x.Done, 0) }
+
 func (t *Transfers) Progress(x *Transfer, n int) { atomic.AddInt64(&x.Done, int64(n)) }
 
 // Gate blocks while the transfer is paused and fails once it is cancelled.

@@ -23,6 +23,15 @@ object Health {
         return Pair(if (out.isEmpty()) 100 else good * 100 / out.size, out)
     }
 
+    /** Returns memory this app no longer needs. It never closes or touches other apps. */
+    fun freeMemory(): Long {
+        val rt = Runtime.getRuntime()
+        val before = rt.totalMemory() - rt.freeMemory()
+        System.gc()
+        val after = rt.totalMemory() - rt.freeMemory()
+        return (before - after).coerceAtLeast(0)
+    }
+
     /** Size of this app's temporary files. */
     fun cacheSize(ctx: Context): Long = ctx.cacheDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 

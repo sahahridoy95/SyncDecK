@@ -22,6 +22,7 @@ type Peer struct {
 
 // Config is saved locally as JSON. Nothing is ever sent to the cloud.
 type Config struct {
+	Pins       []string `json:"pins,omitempty"` // clipboard texts the user pinned
 	mu         sync.Mutex
 	path       string
 	DeviceID   string          `json:"deviceId"`
@@ -211,4 +212,38 @@ func (c *Config) PeerByID(id string) Peer {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.Peers[id]
+}
+
+// Pins returns the pinned clipboard texts.
+func (c *Config) PinList() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]string(nil), c.Pins...)
+}
+
+// AddPin keeps up to 20 short texts; a repeat moves to the top.
+func (c *Config) AddPin(t string) {
+	t = strings.TrimSpace(t)
+	if t == "" || len(t) > 2000 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := []string{t}
+	for _, p := range c.Pins {
+		if p != t && len(out) < 20 {
+			out = append(out, p)
+		}
+	}
+	c.Pins = out
+	_ = c.saveLocked()
+}
+
+func (c *Config) DelPin(i int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if i >= 0 && i < len(c.Pins) {
+		c.Pins = append(c.Pins[:i:i], c.Pins[i+1:]...)
+		_ = c.saveLocked()
+	}
 }

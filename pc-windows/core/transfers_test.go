@@ -3,6 +3,7 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -79,5 +80,43 @@ func TestPeerStyle(t *testing.T) {
 	}
 	if c.SetPeerStyle("nope", "x", "") {
 		t.Fatal("unknown peer accepted")
+	}
+}
+
+func TestZipFolderAndPins(t *testing.T) {
+	d := filepath.Join(t.TempDir(), "photos")
+	_ = os.MkdirAll(filepath.Join(d, "a"), 0o700)
+	_ = os.WriteFile(filepath.Join(d, "a", "x.txt"), []byte(strings.Repeat("hello ", 1000)), 0o600)
+	z, err := zipFolder(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.Remove(z)
+	st, _ := os.Stat(z)
+	if st.Size() == 0 || st.Size() > 1000 {
+		t.Fatalf("zip size %d not compressed", st.Size())
+	}
+	c, _ := LoadConfigFrom(filepath.Join(t.TempDir(), "c.json"))
+	c.AddPin("one")
+	c.AddPin("two")
+	c.AddPin("one")
+	if p := c.PinList(); len(p) != 2 || p[0] != "one" {
+		t.Fatalf("pins %v", p)
+	}
+	c.DelPin(0)
+	if p := c.PinList(); len(p) != 1 || p[0] != "two" {
+		t.Fatalf("after delete %v", p)
+	}
+}
+
+func TestFirstJPEG(t *testing.T) {
+	stream := []byte("--frame\r\nContent-Type: image/jpeg\r\n\r\n")
+	stream = append(stream, 0xFF, 0xD8, 1, 2, 3, 0xFF, 0xD9)
+	stream = append(stream, []byte("\r\n--frame\r\n")...)
+	if got := firstJPEG(stream[:len(stream)-9]); len(got) != 7 {
+		t.Fatalf("got %v", got)
+	}
+	if firstJPEG([]byte{0xFF, 0xD8, 1}) != nil {
+		t.Fatal("incomplete picture accepted")
 	}
 }

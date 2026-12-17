@@ -419,6 +419,12 @@ class MainActivity : Activity() {
             refresh()
         }, kit.weight(4, 0))
         box.addView(row, kit.lp(top = 10))
+        box.addView(kit.button("Free memory") {
+            val n = app.syncdeck.core.Health.freeMemory()
+            healthText = "Freed about ${app.syncdeck.core.Health.fmt(n)} of SyncDecK's own memory. Other apps were not touched."
+            lastDash = 0L
+            refresh()
+        }, kit.lp(top = 8))
     }
 
     private fun showTransfers(box: LinearLayout) {
@@ -496,11 +502,17 @@ class MainActivity : Activity() {
         }
         v.addView(kit.badge(iconOf(type)))
         val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(14), 0, 0, 0) }
-        info.addView(kit.text(name, 17f, bold = true))
+        val devId0 = dev?.id ?: engine.config.peers().values.firstOrNull { it.name == name && it.type == type }?.id
+        val shown = (devId0?.let { engine.config.nick(it) } ?: "").ifEmpty { name }
+        info.addView(kit.text(shown, 17f, bold = true))
         info.addView(kit.text("${typeName(type)}  -  $status", 13f, if (paired && online) Theme.OK else if (paired) Theme.MUTED else Theme.ACCENT))
         v.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
         if (paired) {
             val id = dev?.id ?: engine.config.peers().values.firstOrNull { it.name == name && it.type == type }?.id
+            v.addView(kit.text("Rename", 13f, Theme.MUTED).also {
+                it.setPadding(kit.dp(10), kit.dp(10), kit.dp(10), kit.dp(10))
+                kit.clickable(it, 10) { if (id != null) renameDevice(id, shown, name) }
+            })
             v.addView(kit.text("Forget", 13f, Theme.MUTED).also {
                 it.setPadding(kit.dp(12), kit.dp(10), kit.dp(12), kit.dp(10))
                 kit.clickable(it, 10) { if (id != null) confirmForget(name, listOf(id)) }
@@ -513,6 +525,19 @@ class MainActivity : Activity() {
         }
         v.layoutParams = kit.lp(top = 4, bottom = 4)
         return v
+    }
+
+    private fun renameDevice(id: String, current: String, original: String) {
+        val et = android.widget.EditText(this).apply { setText(current); setSelectAllOnFocus(true) }
+        android.app.AlertDialog.Builder(this).setTitle("Nickname").setView(et)
+            .setMessage("Leave empty to use the original name.")
+            .setPositiveButton("Save") { _, _ ->
+                val t = et.text.toString().trim()
+                engine.config.setNick(id, if (t == original) "" else t)
+                lastSig = ""
+                refresh()
+            }
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun confirmForget(label: String, ids: List<String>) {
