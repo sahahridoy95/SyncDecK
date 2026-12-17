@@ -110,7 +110,9 @@ func (s *Stats) Summary() map[string]any {
 	defer s.mu.Unlock()
 	week := make([]map[string]any, 0, 7)
 	var tIn, tOut int64
-	var ms, bytes int64
+	var ms, bytes, wIn, wOut int64
+	var wFiles int
+	busiest, busiestN := "", int64(0)
 	for i := 6; i >= 0; i-- {
 		t := time.Now().AddDate(0, 0, -i)
 		d := s.Days[dayKey(t)]
@@ -118,6 +120,12 @@ func (s *Stats) Summary() map[string]any {
 			d = &DayStat{}
 		}
 		week = append(week, map[string]any{"day": t.Format("Mon"), "in": d.In, "out": d.Out})
+		wIn += d.In
+		wOut += d.Out
+		wFiles += d.Files
+		if d.In+d.Out > busiestN {
+			busiestN, busiest = d.In+d.Out, t.Format("Monday")
+		}
 		ms += d.Ms
 		bytes += d.In + d.Out
 		if i == 0 {
@@ -130,6 +138,6 @@ func (s *Stats) Summary() map[string]any {
 	}
 	return map[string]any{
 		"week": week, "todayIn": tIn, "todayOut": tOut, "avgSpeed": avg,
-		"fav": s.Fav, "uptime": int64(time.Since(s.boot).Seconds()),
+		"weekIn": wIn, "weekOut": wOut, "weekFiles": wFiles, "busiest": busiest, "fav": s.Fav, "uptime": int64(time.Since(s.boot).Seconds()),
 	}
 }

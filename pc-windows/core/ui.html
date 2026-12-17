@@ -87,7 +87,7 @@ select,input[type=text],input[type=time]{background:var(--card2);color:var(--tx)
 const T="__UI_TOKEN__";const H={"X-UI-Token":T,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);let S=null,cur=null,page="home",remoteId=null,busy=false,lastKey="";
 const icon={pc:"PC",phone:"Phone",tv:"TV"};
-const pages=[["home","Devices"],["control","Control"],["share","Sharing"],["settings","Settings"]];let sub="remote";
+const pages=[["home","Devices"],["share","Files"],["play","Play"],["control","Control"],["settings","Settings"]];let sub="remote";
 async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:H,body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
 function btn(t,fn,c){const b=el("button",c||"",t);b.onclick=fn;return b}
@@ -97,14 +97,15 @@ function buildNav(){const n=$("nav");n.innerHTML="";pages.forEach(([k,t])=>{cons
 const paired=()=>(S.online||[]).filter(d=>d.paired);
 
 function devCard(d,online){const e=el("div","dev"+(online?"":" off"));const t=el("div","top");
-t.appendChild(el("div","av "+d.type,({pc:"PC",phone:"PH",tv:"TV"})[d.type]||"?"));
-const n=el("div","n",d.name);n.style.fontWeight="600";n.appendChild(el("span","",(icon[d.type]||d.type)+(online&&d.ip?"  -  "+d.ip:"  -  offline")));t.appendChild(n);
+const av=el("div","av "+d.type,({pc:"PC",phone:"PH",tv:"TV"})[d.type]||"?");if(d.color){av.style.background=d.color;av.style.color="#fff"}t.appendChild(av);
+const n=el("div","n",d.nick||d.name);n.style.fontWeight="600";n.appendChild(el("span","",(icon[d.type]||d.type)+(online&&d.ip?"  -  "+d.ip:"  -  offline")));t.appendChild(n);
 t.appendChild(el("span","pill"+(d.paired&&online?" ok":""),d.paired?(online?"Connected":"Paired"):"New"));e.appendChild(t);
 const a=el("div","acts");
 if(d.paired&&online){a.appendChild(btn("Files",()=>openBrowse(d,"",""),"sm"));
 a.appendChild(btn("Send",async()=>{const r=await api("/ui/send",{id:d.id});if(!r.ok)alert(r.j.error||"Failed")},"sm ghost"));
 a.appendChild(btn("Control",()=>{remoteId=d.id;sub="remote";go("control")},"sm ghost"))}
 else if(!d.paired&&online)a.appendChild(btn("Pair",()=>startPair(d),"sm"));
+if(d.paired)a.appendChild(btn("Rename",async()=>{const nk=prompt("Nickname for this device (empty = original name)",d.nick||d.name);if(nk===null)return;const cs=["","#22C55E","#3B82F6","#F59E0B","#8B5CF6","#EF4444"];const ci=cs.indexOf(d.color||"");await api("/ui/peerstyle",{id:d.id,nick:nk==d.name?"":nk,color:cs[(ci+1)%cs.length]});lastKey="";tick()},"sm ghost"));
 if(d.paired)a.appendChild(btn("Forget",async()=>{if(confirm("Forget "+d.name+"? You can pair again anytime.")){await api("/ui/forget",{id:d.id});lastKey="";tick()}},"sm ghost"));
 e.appendChild(a);return e}
 async function startPair(d){const r=await api("/ui/pair/start",{id:d.id});if(!r.ok){alert(r.j.error||"Could not reach the device");return}
@@ -126,7 +127,7 @@ else{const row=add(en.name,fmt(en.size),null);const bs=el("span");bs.style.cssTe
 if(media.test(en.name))bs.appendChild(btn("Play",async()=>{const u=await api("/ui/playurl?id="+d.id+"&share="+encodeURIComponent(share)+"&path="+encodeURIComponent(rel));if(u.ok)window.open(u.j.url,"_blank")},"sm"));
 bs.appendChild(btn("Download",async()=>{const x=await api("/ui/download",{id:d.id,share,path:rel});$("be").textContent=x.ok?"Started. See Devices page, Transfers.":(x.j.error||"Failed")},"sm ghost"));row.appendChild(bs)}})}
 
-let q="",health=null;
+let q="",health=null,junk=null;
 function greet(){const h=new Date().getHours();return h<5?"Good night":h<12?"Good morning":h<17?"Good afternoon":"Good evening"}
 function dur(sec){if(sec<0)return"-";const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return d?d+"d "+h+"h":h?h+"h "+m+"m":m+"m"}
 function ring(pct,label,sub,color){const w=el("div","ring");const r=34,c=2*Math.PI*r,v=pct<0?0:Math.min(100,pct);
@@ -153,10 +154,10 @@ const h=el("div","hero");const hd=el("div");hd.appendChild(el("h1","",greet()+",
 const se=el("input");se.type="text";se.placeholder="Search devices, pages, commands";se.value=q;se.className="srch";
 se.oninput=()=>{q=se.value;renderHome();const n=$("page").querySelector(".srch");n.focus();n.setSelectionRange(q.length,q.length)};p.appendChild(se);
 const ql=q.trim().toLowerCase();
-if(ql){const hits=[["Devices","home"],["Control (remote, mouse, keyboard)","control"],["Sharing (files, FTP, WebDAV)","share"],["Settings (theme, speed, schedule)","settings"],["Updates","settings"]].filter(x=>x[0].toLowerCase().includes(ql));
+if(ql){const hits=[["Devices","home"],["Control (remote, mouse, keyboard)","control"],["Files (share, FTP, WebDAV)","share"],["Play (watch screen, game pad)","play"],["Clean junk","home"],["Settings (theme, speed, schedule)","settings"],["Updates","settings"]].filter(x=>x[0].toLowerCase().includes(ql));
 if(hits.length){const c=el("div","card");c.appendChild(el("h2","","Go to"));hits.forEach(x=>{const a=el("div","item",x[0]);a.onclick=()=>{q="";go(x[1])};c.appendChild(a)});p.appendChild(c)}}
 const st=el("div","stats");[[on,"Online now"],[pr,"Connected"],[(S.offline||[]).length,"Offline"],[act,"Transfers running"]].forEach(([n,t])=>{const c=el("div","stat");c.appendChild(el("b","",String(n)));c.appendChild(el("span","",t));st.appendChild(c)});p.appendChild(st);
-const g=el("div","devs");const match=d=>!ql||d.name.toLowerCase().includes(ql)||(d.type||"").includes(ql);
+const g=el("div","devs");const match=d=>!ql||(d.nick||d.name).toLowerCase().includes(ql)||d.name.toLowerCase().includes(ql)||(d.type||"").includes(ql);
 (S.online||[]).filter(match).forEach(d=>g.appendChild(devCard(d,true)));(S.offline||[]).filter(match).forEach(d=>g.appendChild(devCard(d,false)));p.appendChild(g);
 if(!g.children.length)p.appendChild(el("div","card empty",ql?"Nothing matches.":"Looking for devices. Open SyncDecK on another device on this Wi-Fi."));
 if((S.offline||[]).length&&!ql){const x=btn("Clear "+S.offline.length+" offline device(s) from history",async()=>{if(confirm("Forget all offline devices?")){await api("/ui/forget",{offline:true});lastKey="";tick()}},"ghost sm");x.style.marginBottom="16px";p.appendChild(x)}
@@ -166,7 +167,12 @@ const dp=sy.diskTotal>0?Math.round((sy.diskTotal-sy.diskFree)*100/sy.diskTotal):
 const up=el("div","ring");up.appendChild(el("b","",dur(sy.uptime==null?-1:sy.uptime)));up.appendChild(el("span","","PC uptime"));up.appendChild(el("em","","App "+dur(stt.uptime||0)));rr.appendChild(up);gc.appendChild(rr);p.appendChild(gc);
 const wc=el("div","card");wc.appendChild(el("h2","","Data this week"));
 const sm=el("div","lg");sm.appendChild(el("span","pill go","Today got "+fmt(stt.todayIn||0)));sm.appendChild(el("span","pill","Today sent "+fmt(stt.todayOut||0)));sm.appendChild(el("span","pill","Average speed "+sp(stt.avgSpeed||0)));wc.appendChild(sm);
-wc.appendChild(weekChart(stt.week||[]));wc.appendChild(el("div","lbl","Dark bar = received, light bar = sent"));p.appendChild(wc);
+wc.appendChild(weekChart(stt.week||[]));wc.appendChild(el("div","lbl","This week: got "+fmt(stt.weekIn||0)+", sent "+fmt(stt.weekOut||0)+", "+(stt.weekFiles||0)+" file(s)"+(stt.busiest?". Busiest day: "+stt.busiest+".":"")));wc.appendChild(el("div","lbl","Dark bar = received, light bar = sent"));p.appendChild(wc);
+const jc=el("div","card");jc.appendChild(el("h2","","Cleaner"));
+if(junk==null){jc.appendChild(el("div","empty","Finds old temporary files (older than 2 days) in this PC's temp folder. Nothing is deleted until you confirm."));jc.appendChild(btn("Scan",async()=>{const r=await api("/ui/junk");junk=r.j;lastKey="";render()}))}
+else if(!junk.count)jc.appendChild(el("div","empty",junk.msg||"No old temporary files found."));
+else{jc.appendChild(el("div","",junk.count+" old file(s), "+fmt(junk.bytes)+" can be removed."));const b3=btn("Clean now",async()=>{if(!confirm("Delete "+junk.count+" old temporary files ("+fmt(junk.bytes)+")?"))return;const r=await api("/ui/junk",{});junk={count:0,bytes:0,msg:"Cleaned "+r.j.deleted+" file(s), freed "+fmt(r.j.freed||0)+"."};lastKey="";render()});b3.style.marginTop="8px";jc.appendChild(b3)}
+p.appendChild(jc);
 const hc=el("div","card");hc.appendChild(el("h2","","App health"));
 if(!health){hc.appendChild(el("div","empty","Checks settings, disk, memory, network rules and paired devices, and fixes what it safely can."));hc.appendChild(btn("Check now",runHealth))}
 else if(health.score<0)hc.appendChild(el("div","empty","Checking..."));
@@ -181,9 +187,17 @@ function renderControl(){const p=$("page");p.innerHTML="";p.appendChild(el("h1",
 if(!d.length){p.appendChild(el("div","card empty","Pair with a device first (Devices page)."));return}
 if(!remoteId||!d.find(x=>x.id==remoteId))remoteId=d[0].id;
 const top=el("div","lg");top.style.marginBottom="14px";top.appendChild(devPicker(v=>{remoteId=v},remoteId));
-[["remote","Remote"],["screen","Screen"]].forEach(([k,t])=>{const c=el("div","chip"+(sub==k?" on":""),t);c.onclick=()=>{sub=k;lastKey="";render()};top.appendChild(c)});
+top.appendChild(btn("Test my controls",runCtlTest,"sm ghost"));
 const er=el("span","err");er.id="rerr";top.appendChild(er);p.appendChild(top);
-const box=el("div");p.appendChild(box);(sub=="screen"?renderScreen:renderRemote)(box)}
+const box=el("div");p.appendChild(box);if(ctlTest){const c=el("div","card");c.appendChild(el("h2","","Control test"));c.appendChild(el("div","",ctlTest));box.appendChild(c)}renderRemote(box)}
+function renderPlay(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Play"));const d=paired();
+if(!d.length){p.appendChild(el("div","card empty","Pair with a device first (Devices page)."));return}
+if(!remoteId||!d.find(x=>x.id==remoteId))remoteId=d[0].id;
+const top=el("div","lg");top.style.marginBottom="14px";top.appendChild(devPicker(v=>{remoteId=v},remoteId));const er=el("span","err");er.id="rerr";top.appendChild(er);p.appendChild(top);
+const box=el("div");p.appendChild(box);renderScreen(box)}
+let ctlTest="";
+async function runCtlTest(){ctlTest="Testing...";lastKey="";render();const r=await api("/ui/ctltest",{id:remoteId});const j=r.j||{};const st=j.state||{};
+ctlTest=!r.ok||!j.ok?(j.error||"The test failed"):"Reply time "+j.avg+" ms (slowest "+j.max+" ms) - "+(j.avg<40?"excellent":j.avg<100?"good":"slow, move closer to the router")+". Keyboard and mouse: "+(st.canInject?"yes":"no")+". Game pad: "+(st.canGame?"yes":"no")+". Screen: "+(st.canScreen||st.platform=="windows"?"yes":"no")+".";lastKey="";render()}
 
 async function ctl(o){const r=await api("/ui/ctl",Object.assign({id:remoteId},o));const j=r.j||{};$("rerr").textContent=(!r.ok||j.ok===false)?(j.error||"That device cannot do this"):"";return j}
 function devPicker(cb,sel){const s=el("select");paired().forEach(x=>{const o=el("option","",x.name);o.value=x.id;s.appendChild(o)});if(sel)s.value=sel;s.onchange=()=>cb(s.value);return s}
@@ -228,7 +242,7 @@ r.appendChild(f);r.appendChild(el("span","","and"));r.appendChild(t);c.appendChi
 c=el("div","card");c.appendChild(el("h2","","Transfers"));r=el("div","lg");r.appendChild(el("span","lbl","Speed limit"));const sc=el("select");[["auto","Safe / Auto"],["10","10 MB/s"],["25","25 MB/s"],["unlimited","Unlimited"]].forEach(([k,t])=>{const o=el("option","",t);o.value=k;sc.appendChild(o)});sc.value=S.speedCap;sc.onchange=()=>api("/ui/speed",{cap:sc.value});r.appendChild(sc);c.appendChild(r);p.appendChild(c);
 if(S.autostart.supported){c=el("div","card");c.appendChild(el("h2","","Windows"));r=el("div","lg");r.appendChild(toggle(S.autostart.enabled,async()=>{await api("/ui/autostart",{on:!S.autostart.enabled});S.autostart.enabled=!S.autostart.enabled;render()}));r.appendChild(el("div","","Start with Windows"));c.appendChild(r);p.appendChild(c)}padCard(p);aboutCard(p)}
 
-async function renderShare(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Sharing"));
+async function renderShare(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Files"));
 const f=el("div","card");f.appendChild(el("h2","","Folders this PC shares"));
 (S.shares||[]).forEach(x=>{const e=el("div","row");const n=el("div","n",x.name);n.appendChild(el("span","",x.path));e.appendChild(n);e.appendChild(btn("Remove",async()=>{await api("/ui/share/remove",{id:x.id});renderShare()},"ghost sm"));f.appendChild(e)});
 if(!(S.shares||[]).length)f.appendChild(el("div","empty","Nothing shared yet."));
@@ -253,7 +267,7 @@ const out=el("div","empty");out.style.marginTop="12px";const bar=el("div","prog"
 const watch=async()=>{for(;;){const r=await api("/ui/update?status=1");const j=r.j||{};bar.style.display="block";fill.style.width=(j.pct||0)+"%";if(j.error){out.textContent="Update failed: "+j.error;bar.style.display="none";return}out.textContent=(j.text||"Downloading")+"  "+(j.pct||0)+"%";if(!j.busy&&(j.pct||0)<100)return;await new Promise(z=>setTimeout(z,500))}};
 const b=btn("Check for updates",async()=>{out.textContent="Checking...";const r=await api("/ui/update");const j=r.j;out.textContent=!j.ok?j.error:(j.newer?"A new version is available.":"You have the latest version.");if(j.ok&&j.newer){const u=btn("Update now",async()=>{u.disabled=true;out.textContent="Starting...";await api("/ui/update?apply=1",{});watch()});u.style.marginTop="10px";c.appendChild(u)}});b.style.marginTop="14px";c.appendChild(b);c.appendChild(out);c.appendChild(bar);p.appendChild(c)}
 
-function render(){if(!S)return;({home:renderHome,control:renderControl,share:renderShare,settings:renderSettings})[page]()}
+function render(){if(!S)return;({home:renderHome,control:renderControl,play:renderPlay,share:renderShare,settings:renderSettings})[page]()}
 async function tick(){if(busy)return;busy=true;try{const r=await api("/ui/state");if(!r.ok)return;S=r.j;applyTheme();
 $("me").textContent=S.self.name;$("stDot").className="dotl"+(S.settings.active?"":" off");$("stTxt").textContent=S.settings.active?"On":"Off";
 $("banner").style.display=S.pending?"block":"none";if(S.pending)$("code").textContent=S.pending.code.replace(/(\d{3})(\d{3})/,"$1 $2");

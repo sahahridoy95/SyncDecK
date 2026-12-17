@@ -144,6 +144,9 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/ui/speed", a.local(a.uiSpeed))
 	mux.HandleFunc("/ui/transfer", a.local(a.uiTransfer))
 	mux.HandleFunc("/ui/health", a.local(a.uiHealth))
+	mux.HandleFunc("/ui/peerstyle", a.local(a.uiPeerStyle))
+	mux.HandleFunc("/ui/junk", a.local(a.uiJunk))
+	mux.HandleFunc("/ui/ctltest", a.local(a.uiCtlTest))
 	mux.HandleFunc("/ui/autostart", a.local(a.uiAutostart))
 	mux.HandleFunc("/", a.index)
 	return mux

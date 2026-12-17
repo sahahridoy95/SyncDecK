@@ -38,11 +38,19 @@ object Diag {
                 val sw = java.io.StringWriter()
                 e.printStackTrace(java.io.PrintWriter(sw))
                 add("CRASH: " + sw.toString().take(1800))
-                app.getSharedPreferences("diag", Context.MODE_PRIVATE).edit().putString("crash", text(app)).apply()
+                val sp = app.getSharedPreferences("diag", Context.MODE_PRIVATE)
+                sp.edit().putString("crash", text(app)).putInt("crashes", sp.getInt("crashes", 0) + 1).commit()
             } catch (_: Throwable) {
             }
             next?.uncaughtException(t, e)
         }
+    }
+
+    /** After two crashes in a row the optional extras (charts, health card) stay off until the app runs fine for a while. */
+    fun safeMode(ctx: Context): Boolean = ctx.getSharedPreferences("diag", Context.MODE_PRIVATE).getInt("crashes", 0) >= 2
+
+    fun markHealthy(ctx: Context) {
+        ctx.getSharedPreferences("diag", Context.MODE_PRIVATE).edit().putInt("crashes", 0).apply()
     }
 
     /** Returns the saved crash report once (and forgets it). */

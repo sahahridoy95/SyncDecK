@@ -46,18 +46,21 @@ func (a *App) uiState(w http.ResponseWriter, r *http.Request) {
 		Type   string `json:"type"`
 		IP     string `json:"ip"`
 		Paired bool   `json:"paired"`
+		Nick   string `json:"nick,omitempty"`
+		Color  string `json:"color,omitempty"`
 	}
 	var devs []dev
 	seen := map[string]bool{}
 	for _, d := range a.Disc.Online() {
 		seen[d.ID] = true
-		devs = append(devs, dev{d.ID, d.Name, d.Type, d.IP, a.Cfg.IsPaired(d.ID)})
+		pr := a.Cfg.PeerByID(d.ID)
+		devs = append(devs, dev{d.ID, d.Name, d.Type, d.IP, a.Cfg.IsPaired(d.ID), pr.Nick, pr.Color})
 	}
 	a.Cfg.mu.Lock()
 	var offline []dev
 	for id, p := range a.Cfg.Peers {
 		if !seen[id] {
-			offline = append(offline, dev{p.ID, p.Name, p.Type, "", true})
+			offline = append(offline, dev{p.ID, p.Name, p.Type, "", true, p.Nick, p.Color})
 		}
 	}
 	a.Cfg.mu.Unlock()

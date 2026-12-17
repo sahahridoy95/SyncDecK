@@ -87,6 +87,7 @@ class MainActivity : Activity() {
         app.syncdeck.core.Diag.installCrashHandler(this)
         showTab(tab)
         welcome()
+        handler.postDelayed({ app.syncdeck.core.Diag.markHealthy(this) }, 30000)
         app.syncdeck.core.Diag.takeCrash(this)?.let { rep ->
             android.app.AlertDialog.Builder(this).setTitle("SyncDecK closed by itself last time")
                 .setMessage("Send a short report so it can be fixed?")
@@ -274,8 +275,19 @@ class MainActivity : Activity() {
         hero.addView(heroSub!!, kit.lp(top = 2))
         root.addView(hero, kit.lp(top = 16))
         root.addView(quickRow(), kit.lp(top = 12))
-        dashBox = kit.card()
-        root.addView(dashBox, kit.lp(top = 12))
+        if (app.syncdeck.core.Diag.safeMode(this)) {
+            val sc = kit.card()
+            sc.addView(kit.text("Safe mode", 15f, Theme.BAD, true))
+            sc.addView(kit.text("The app closed by itself twice, so charts and the health card are off. Everything else works.", 13f, Theme.MUTED))
+            sc.addView(kit.button("Turn extras back on") {
+                app.syncdeck.core.Diag.markHealthy(this)
+                showTab(tab)
+            }, kit.lp(top = 10))
+            root.addView(sc, kit.lp(top = 12))
+        } else {
+            dashBox = kit.card()
+            root.addView(dashBox, kit.lp(top = 12))
+        }
         lastDash = 0L
         root.addView(kit.section("On this Wi-Fi"), kit.lp(top = 20, bottom = 8))
         devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -385,6 +397,10 @@ class MainActivity : Activity() {
         box.addView(rings, kit.lp(top = 8))
         box.addView(kit.text("Today: got ${Kit.size(sm.todayIn)}, sent ${Kit.size(sm.todayOut)}  -  average ${Kit.size(sm.avgSpeed)}/s", 12f, Theme.MUTED), kit.lp(top = 10))
         box.addView(WeekBars(this, sm.week), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(80)).apply { topMargin = kit.dp(6) })
+        val wIn = sm.week.sumOf { it.inB }
+        val wOut = sm.week.sumOf { it.outB }
+        val best = sm.week.maxByOrNull { it.inB + it.outB }
+        box.addView(kit.text("This week: got ${Kit.size(wIn)}, sent ${Kit.size(wOut)}" + (if (best != null && best.inB + best.outB > 0) ". Busiest day: ${best.label}." else ""), 12f, Theme.MUTED), kit.lp(top = 6))
         val up = (System.currentTimeMillis() - engine.stats.bootAt) / 60000
         box.addView(kit.text("App running for ${if (up >= 60) "${up / 60}h ${up % 60}m" else "${up}m"}", 12f, Theme.MUTED), kit.lp(top = 6))
         val h = healthText

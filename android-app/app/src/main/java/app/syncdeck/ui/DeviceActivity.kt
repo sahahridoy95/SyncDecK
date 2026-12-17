@@ -71,6 +71,7 @@ class DeviceActivity : Activity() {
                 startActivity(Intent(this, BrowserActivity::class.java).putExtra("id", devId).putExtra("name", devName))
             }
             add("remote", "Remote") { startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", devId)) }
+            add("gear", "Test controls") { testControls() }
             add("screen", "Watch screen") { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", devId)) }
             val canGame = caps?.optBoolean("canGame", false) ?: false
             val hasPad = !Kit.isTv && devType == "pc"
@@ -94,6 +95,40 @@ class DeviceActivity : Activity() {
         c.addView(kit.text(label, 15f, Theme.TEXT, true).apply { gravity = Gravity.CENTER }, kit.lp(top = 8))
         kit.clickable(c, 18, false) { go() }
         return c
+    }
+
+    /** Sends five small messages and reports how long they took, which is the lag you feel on the remote. */
+    private fun testControls() {
+        val d = engine.discovery.find(devId) ?: return
+        warn.text = "Testing..."
+        warn.setTextColor(Theme.MUTED)
+        warn.visibility = View.VISIBLE
+        Thread {
+            var msg: String
+            var good = false
+            try {
+                val times = ArrayList<Long>()
+                var last = JSONObject()
+                for (i in 0 until 5) {
+                    val t0 = System.currentTimeMillis()
+                    last = engine.ctl(d, JSONObject().put("a", "state"))
+                    times.add(System.currentTimeMillis() - t0)
+                }
+                val avg = times.sum() / times.size
+                val verdict = if (avg < 40) "excellent" else if (avg < 100) "good" else "slow, move closer to the router"
+                msg = "Reply time $avg ms (slowest ${times.maxOrNull() ?: 0} ms) - $verdict. Keys and mouse: " +
+                    (if (last.optBoolean("canInject", false)) "yes" else "no") + ". Game: " + (if (last.optBoolean("canGame", false)) "yes" else "no") + "."
+                good = avg < 100
+            } catch (e: Exception) {
+                msg = "The device did not answer."
+            }
+            runOnUiThread {
+                if (!isFinishing) {
+                    warn.text = msg
+                    warn.setTextColor(if (good) Theme.OK else Theme.BAD)
+                }
+            }
+        }.start()
     }
 
     private fun send(b: JSONObject) {

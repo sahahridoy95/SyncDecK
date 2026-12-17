@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -15,6 +16,8 @@ type Peer struct {
 	Name  string `json:"name"`
 	Type  string `json:"type"`
 	Token string `json:"token"`
+	Nick  string `json:"nick,omitempty"`  // name chosen by the user
+	Color string `json:"color,omitempty"` // accent colour chosen by the user (#RRGGBB)
 }
 
 // Config is saved locally as JSON. Nothing is ever sent to the cloud.
@@ -179,4 +182,33 @@ func (c *Config) LastAutoBuild() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.AutoBuild
+}
+
+// SetPeerStyle stores the nickname and colour the user picked for a paired device.
+func (c *Config) SetPeerStyle(id, nick, color string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p, ok := c.Peers[id]
+	if !ok {
+		return false
+	}
+	p.Nick = strings.TrimSpace(nick)
+	if len(p.Nick) > 40 {
+		p.Nick = p.Nick[:40]
+	}
+	if len(color) == 7 && color[0] == '#' {
+		p.Color = color
+	} else {
+		p.Color = ""
+	}
+	c.Peers[id] = p
+	_ = c.saveLocked()
+	return true
+}
+
+// PeerByID returns a copy of a saved peer (zero value when unknown).
+func (c *Config) PeerByID(id string) Peer {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.Peers[id]
 }
