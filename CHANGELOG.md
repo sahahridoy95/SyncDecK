@@ -1,0 +1,32 @@
+# Changelog
+
+Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
+
+## Build 26 and later
+- Phone and TV menu is now five groups: Devices, Files, Play, Control, Settings.
+- Nicknames and colours for paired devices on the phone.
+- Android downloads continue from the same byte after a dropped connection.
+- Build no longer hangs when the game-engine download is slow.
+
+## Build 24 to 25
+- Guest link with a QR code.
+- Pinned texts, screenshot from a shared screen, send a folder as a zip, free the app's own memory.
+- Downloads on the PC continue after a dropped connection.
+- Nicknames and colours on the PC dashboard, control test, cleaner, weekly report.
+- Safe mode on Android after two crashes in a row.
+
+## Build 23
+- Dashboard with live rings, a weekly chart and an app health check.
+- Transfer center: speed, time left, pause, resume, cancel.
+- Last-good copy of the settings file, restored automatically if it breaks.
+
+## Build 22
+- Release page shows only three files; the game engine moved to its own release.
+- Update progress inside the apps, with SHA-256 check.
+- Forget a paired device from either side; old duplicate pairings are removed.
+
+## Build 21
+- FTP, WebDAV and DLNA sharing, one-time links, game on TV, share menu, quick tile.
+
+## Earlier
+- Pairing, file browsing, streaming, screen watching, remote control, game pad, game streaming, Wake-on-LAN, Bangla interface.

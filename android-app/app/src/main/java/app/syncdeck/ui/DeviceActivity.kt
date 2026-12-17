@@ -37,7 +37,7 @@ class DeviceActivity : Activity() {
             LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
         head.addView(kit.badge(devType), LinearLayout.LayoutParams(kit.dp(46), kit.dp(46)).apply { leftMargin = kit.dp(10) })
         val nm = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(12), 0, 0, 0) }
-        nm.addView(kit.text(devName, 20f, bold = true))
+        nm.addView(kit.text(engine.config.nick(devId).ifEmpty { devName }, 20f, bold = true))
         val isOn = engine.discovery.online().any { it.id == devId }
         nm.addView(kit.text(if (isOn) "Connected" else "Offline", 12f, if (isOn) Theme.OK else Theme.MUTED))
         head.addView(nm)
@@ -51,6 +51,10 @@ class DeviceActivity : Activity() {
         buildTiles(null)
         setContentView(ScrollView(this).apply { setBackgroundColor(Theme.BG); isFillViewport = true; addView(col) })
         if (engine.discovery.online().any { it.id == devId }) checkState()
+        when (intent.getStringExtra("do")) {
+            "test" -> testControls()
+            "ring" -> send(JSONObject().put("a", "ring"))
+        }
     }
 
     /** Shows only what this device can really do. [caps] is the device's own report (null until it answers). */

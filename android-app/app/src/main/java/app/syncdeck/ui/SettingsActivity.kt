@@ -227,7 +227,7 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
 class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        startActivity(Intent(this, MainActivity::class.java).putExtra("tab", 2))
+        startActivity(Intent(this, MainActivity::class.java).putExtra("tab", 4))
         finish()
     }
 }

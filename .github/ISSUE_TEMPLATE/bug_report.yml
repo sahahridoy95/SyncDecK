@@ -1,0 +1,34 @@
+name: Something does not work
+description: Tell us what broke
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version (build number)
+      description: Shown in Settings under About, for example build 26
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      multiple: true
+      options: [Windows PC, Android phone, Android TV]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot or crash report
+      description: The app can show a crash report after a crash. Paste it here.

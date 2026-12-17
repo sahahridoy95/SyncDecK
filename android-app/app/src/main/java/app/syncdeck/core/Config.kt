@@ -163,6 +163,13 @@ class Config(ctx: Context) {
     /** The nickname the user gave a device (empty when none). */
     fun nick(id: String): String = sp.getString("nick_$id", "") ?: ""
 
+    /** Accent colour the user picked for a device, or 0 for none. */
+    fun color(id: String): Int = sp.getInt("color_$id", 0)
+
+    fun setColor(id: String, c: Int) {
+        sp.edit().apply { if (c == 0) remove("color_$id") else putInt("color_$id", c) }.apply()
+    }
+
     fun setNick(id: String, nick: String) {
         val n = nick.trim().take(40)
         sp.edit().apply { if (n.isEmpty()) remove("nick_$id") else putString("nick_$id", n) }.apply()

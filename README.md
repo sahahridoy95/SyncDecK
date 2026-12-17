@@ -8,23 +8,44 @@
   Free · Open source · No cloud · No account · No ads
 </p>
 
+<p align="center">
+  <a href="https://github.com/sahahridoy95/SyncDecK/actions/workflows/build.yml"><img src="https://github.com/sahahridoy95/SyncDecK/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest"><img src="https://img.shields.io/github/v/release/sahahridoy95/SyncDecK?label=latest&color=22D3EE" alt="Latest release"></a>
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases"><img src="https://img.shields.io/github/downloads/sahahridoy95/SyncDecK/total?color=22C55E" alt="Downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Android%20%C2%B7%20Android%20TV-555" alt="Platforms">
+</p>
+
 ---
 
 ## What it does
 
 | | |
 |---|---|
-| **Find and pair** | Devices on the same Wi-Fi find each other by themselves. Pair once with a 6-digit code and they stay trusted. |
-| **Play without downloading** | Open a video, song or photo that sits on another device and play it right away. Seek anywhere, no copy is saved. |
-| **Send files** | Fast transfers with a speed limit you choose. Browse another device's shared folders. |
-| **Watch a screen** | See your PC or phone screen live on another device. Tap on the picture to click there. |
-| **Remote control** | Trackpad, keyboard text, arrows and OK, media keys, volume, brightness, lock, sleep, open apps, clipboard. |
-| **Game pad** | Six touch layouts (Xbox, PlayStation, Nintendo, Shooter, Racing, Action). Every button can be remapped. Works on any PC game that takes keyboard and mouse. |
-| **Quick actions** | Pause or mute every device in one tap. |
-| **Look** | Flat, clean design. Dark, light or auto. Five colours. |
+| **Find and pair** | Devices on the same Wi-Fi find each other by themselves. Pair once with a 6-digit code and they stay trusted. Give any device a nickname and a colour. |
+| **Dashboard** | A greeting, online devices, and live rings for battery, memory, storage and heat (CPU and disk on the PC). A weekly chart of data sent and received, average speed, and an app health check. |
+| **Files** | Browse another device's shared folders, send files, or send a whole folder as one zip. Share by FTP, WebDAV or DLNA, or make a guest link with a QR code. |
+| **Transfer center** | Progress, speed and time left for every transfer. Pause, resume, cancel or remove. A broken download continues from the same byte. |
+| **Play** | Open a video, song or photo that sits on another device and play it right away. Watch a screen live and take a screenshot. Play PC games on a phone or TV. |
+| **Control** | Trackpad, keyboard, media keys, volume, brightness, lock, sleep, apps and clipboard. Pin texts you send often. A built-in test shows the reply time of your controls. |
+| **Game pad** | Six touch layouts (Xbox, PlayStation, Nintendo, Shooter, Racing, Action). Every button can be remapped. |
+| **Care** | Cleans only its own temporary files and asks first. Frees its own memory. Keeps a last-good copy of your settings. Goes into safe mode if it keeps crashing. |
+| **Look** | Flat, clean design. Dark, light or auto. Five colours. The same on PC, phone and TV. |
 | **Power** | Switch the whole app on or off, or set quiet hours. |
 
 Everything travels inside your home network. There is no server, no sign-in and no internet use.
+
+## The five groups
+
+The PC dashboard and the phone and TV apps use the same five groups, so you always know where to look.
+
+| Group | Inside |
+|---|---|
+| **Devices** | Who is online, pairing, dashboard |
+| **Files** | Browse, send, share, transfers |
+| **Play** | Watch a screen, games, game pad |
+| **Control** | Remote, keyboard, mouse, tests, pinned texts |
+| **Settings** | Look, power, speed limit, updates |
 
 ## Get it
 
@@ -70,6 +91,7 @@ cd android-app  && gradle assembleMobileRelease assembleTvRelease
 | `pc-windows/` | Windows app in Go: tray, dashboard, discovery, pairing, file API, remote control, screen capture |
 | `android-app/` | Android app in Kotlin (phone and TV flavours from one code base) |
 | `brand/` | Logo |
+| `docs/` | The project web page |
 | `.github/workflows/` | Automatic builds and releases |
 
 ## Protocol (v1)
@@ -77,6 +99,14 @@ cd android-app  && gradle assembleMobileRelease assembleTvRelease
 - UDP discovery on port 45454, HTTP on 45455, UDP input on 45457.
 - Pairing: `POST /api/pair/request` shows a code on the target, `POST /api/pair/confirm` saves a shared random token on both sides. Later calls send `X-Peer-Id` and `X-Token`.
 - Remote control: `POST /api/ctl`. Live screen: `GET /api/screen` (MJPEG).
+
+## Contributing
+
+Ideas and fixes are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. For a security problem see [SECURITY.md](SECURITY.md). Every change is listed in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE). Free to use, change and share.
 
 ## Credits
 

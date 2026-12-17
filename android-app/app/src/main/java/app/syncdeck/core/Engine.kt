@@ -329,7 +329,7 @@ class Engine private constructor(private val appCtx: Context) {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
-    private fun open(dev: Device, method: String, path: String, q: Map<String, String>): HttpURLConnection {
+    private fun open(dev: Device, method: String, path: String, q: Map<String, String>, from: Long = 0L): HttpURLConnection {
         val qs = q.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
         val c = URL("http://${dev.ip}:${dev.port}$path" + (if (qs.isEmpty()) "" else "?$qs"))
             .openConnection() as HttpURLConnection
@@ -337,6 +337,7 @@ class Engine private constructor(private val appCtx: Context) {
         c.readTimeout = 60000
         c.requestMethod = method
         for ((k, v) in authHeaders(dev)) c.setRequestProperty(k, v)
+        if (from > 0) c.setRequestProperty("Range", "bytes=$from-")
         return c
     }
 
@@ -370,15 +371,31 @@ class Engine private constructor(private val appCtx: Context) {
             var target: SaveTarget? = null
             var ok = false
             try {
-                val c = open(dev, "GET", "/api/file", mapOf("share" to share, "path" to rel))
-                if (c.responseCode != 200) throw Exception("device refused")
-                t.total = c.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
-                val tg = Storage.open(appCtx, name)
-                target = tg
-                ThrottledInputStream(c.inputStream, limiter, { t.done += it }, { t.gate() }).use { it.copyTo(tg.out, 65536) }
+                var attempt = 0
+                while (true) {
+                    val have = t.done
+                    try {
+                        // After a dropped connection the same file is continued from the byte where it stopped.
+                        val c = open(dev, "GET", "/api/file", mapOf("share" to share, "path" to rel), have)
+                        val code = c.responseCode
+                        if (code != 200 && code != 206) throw java.io.IOException("device refused")
+                        if (have > 0 && code == 200) throw java.io.IOException("cannot continue")
+                        val tg = target ?: run {
+                            t.total = (c.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L)
+                            Storage.open(appCtx, name).also { target = it }
+                        }
+                        ThrottledInputStream(c.inputStream, limiter, { t.done += it }, { t.gate() }).use { it.copyTo(tg.out, 65536) }
+                        c.disconnect()
+                        break
+                    } catch (e: Exception) {
+                        val m = e.message ?: ""
+                        if (t.cancelled || attempt >= 3 || m == "device refused" || m == "cannot continue") throw e
+                        attempt++
+                        Thread.sleep(2000L * attempt)
+                    }
+                }
                 ok = t.total < 0 || t.done == t.total
                 if (!ok) t.err = "incomplete"
-                c.disconnect()
             } catch (e: Exception) {
                 t.err = e.message ?: "failed"
             } finally {

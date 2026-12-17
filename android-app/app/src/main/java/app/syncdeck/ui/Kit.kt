@@ -142,9 +142,9 @@ class Kit(val ctx: Context, val scale: Float) {
         IconView(ctx, kind, color).apply { layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)) }
 
     /** A rounded square holding an icon, used on device and action cards. */
-    fun badge(kind: String, sizeDp: Int = 46): View = android.widget.FrameLayout(ctx).apply {
+    fun badge(kind: String, sizeDp: Int = 46, tint: Int? = null): View = android.widget.FrameLayout(ctx).apply {
         background = shape(Theme.CARD2, Theme.LINE, 1, 14)
-        addView(IconView(ctx, kind, Theme.ACCENT), android.widget.FrameLayout.LayoutParams(dp(sizeDp - 18), dp(sizeDp - 18), Gravity.CENTER))
+        addView(IconView(ctx, kind, tint ?: Theme.ACCENT), android.widget.FrameLayout.LayoutParams(dp(sizeDp - 18), dp(sizeDp - 18), Gravity.CENTER))
         layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
     }
 

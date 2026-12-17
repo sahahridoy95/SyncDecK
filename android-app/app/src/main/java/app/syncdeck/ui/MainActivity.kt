@@ -71,7 +71,7 @@ class MainActivity : Activity() {
         engine = Engine.get(this)
         kit = Kit.of(this)
         themeSig = sigOfTheme()
-        tab = (if (intent.hasExtra("tab")) intent.getIntExtra("tab", 0) else lastTab).coerceIn(0, 2)
+        tab = (if (intent.hasExtra("tab")) intent.getIntExtra("tab", 0) else lastTab).coerceIn(0, 4)
         askPermissions()
         SyncService.start(this)
 
@@ -116,7 +116,7 @@ class MainActivity : Activity() {
         val msg = if (tv) "1. Install SyncDecK on your phone and PC.\n2. Open this app on the TV, then tap the TV on your phone.\n3. Type the code shown here. Done."
         else "1. Install SyncDecK on your other devices and connect all to the same Wi-Fi.\n2. Tap a device here, then type the 6-digit code it shows.\n3. Then use Files, Remote, Watch screen and games."
         android.app.AlertDialog.Builder(this).setTitle("Welcome to SyncDecK").setMessage(msg)
-            .setPositiveButton("Allow things") { _, _ -> showTab(2) }
+            .setPositiveButton("Allow things") { _, _ -> showTab(4) }
             .setNegativeButton("Later", null).show()
     }
 
@@ -195,7 +195,7 @@ class MainActivity : Activity() {
         lastSig = ""
         dashBox = null; banner = null; updateBox = null; heroTitle = null; heroSub = null; offCard = null; tvCard = null; devicesBox = null; transfersBox = null; shareBtn = null
         tabBar.removeAllViews()
-        val names = listOf("Home", "Transfers", "Settings")
+        val names = listOf("Devices", "Files", "Play", "Control", "Settings")
         for ((n, label) in names.withIndex()) {
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -203,16 +203,32 @@ class MainActivity : Activity() {
                 setPadding(0, kit.dp(8), 0, kit.dp(8))
             }
             val tint = if (n == i) Theme.ACCENT else Theme.MUTED
-            col.addView(IconView(this, listOf("home", "swap", "gear")[n], tint), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)))
+            col.addView(IconView(this, listOf("home", "folder", "play", "remote", "gear")[n], tint), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)))
             col.addView(kit.text(label, 11f, tint, true).apply { gravity = Gravity.CENTER })
             kit.clickable(col, 12) { showTab(n) }
             col.background = if (n == i) kit.shape(Theme.CARD2, Theme.ACCENT, 1, 12) else kit.shape(Theme.CARD, Theme.CARD, 0, 12)
-            tabBar.addView(col, kit.weight(3, 3))
+            tabBar.addView(col, kit.weight(2, 2))
         }
         content.removeAllViews()
         content.addView(when (i) {
             0 -> devicesPage()
-            1 -> transfersPage()
+            1 -> filesPage()
+            2 -> groupPage("Play", "Watch a screen or play a game") { d ->
+                val l = ArrayList<Pair<String, () -> Unit>>()
+                l.add("Watch screen" to { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", d.id)) })
+                if (d.type == "pc" && !Kit.isTv) {
+                    if (app.syncdeck.core.GameStream.canDecode()) l.add("Games" to { startActivity(Intent(this, GamesActivity::class.java).putExtra("id", d.id).putExtra("name", d.name)) })
+                    l.add("Game pad" to { startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", d.id)) })
+                }
+                l
+            }
+            3 -> groupPage("Control", "Remote, keyboard, mouse and tests") { d ->
+                val l = ArrayList<Pair<String, () -> Unit>>()
+                l.add("Remote" to { startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", d.id)) })
+                l.add("Test controls" to { startActivity(Intent(this, DeviceActivity::class.java).putExtra("id", d.id).putExtra("do", "test")) })
+                if (d.type != "pc") l.add("Ring" to { startActivity(Intent(this, DeviceActivity::class.java).putExtra("id", d.id).putExtra("do", "ring")) })
+                l
+            }
             else -> SettingsPage(this, kit, engine) { recreate() }.build()
         }, FrameLayout.LayoutParams(-1, -1))
         refresh()
@@ -299,10 +315,39 @@ class MainActivity : Activity() {
         return scroll
     }
 
-    private fun transfersPage(): View {
-        val (scroll, root) = page("Transfers", "")
+    private fun filesPage(): View {
+        val (scroll, root) = page("Files", "Browse, send and follow transfers")
+        paired().forEach { d ->
+            val card = kit.card()
+            card.addView(kit.text(nameOf(d), 16f, Theme.TEXT, true))
+            card.addView(kit.button("Browse files") {
+                startActivity(Intent(this, BrowserActivity::class.java).putExtra("id", d.id).putExtra("name", d.name))
+            }, kit.lp(top = 8))
+            root.addView(card, kit.lp(top = 12))
+        }
+        root.addView(kit.section("Transfers"), kit.lp(top = 20, bottom = 8))
         transfersBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(transfersBox, kit.lp(top = 14))
+        root.addView(transfersBox)
+        return scroll
+    }
+
+    private fun paired() = engine.discovery.online().filter { engine.config.isPaired(it.id) }
+
+    private fun nameOf(d: Device) = engine.config.nick(d.id).ifEmpty { d.name }
+
+    /** One card per connected device with the actions of this group. */
+    private fun groupPage(title: String, sub: String, actions: (Device) -> List<Pair<String, () -> Unit>>): View {
+        val (scroll, root) = page(title, sub)
+        val list = paired()
+        if (list.isEmpty()) root.addView(kit.card().also {
+            it.addView(kit.text("No connected device yet. Pair one on the Devices tab.", 14f, Theme.MUTED))
+        }, kit.lp(top = 14))
+        for (d in list) {
+            val card = kit.card()
+            card.addView(kit.text(nameOf(d), 16f, Theme.TEXT, true))
+            for ((label, go) in actions(d)) card.addView(kit.button(label) { go() }, kit.lp(top = 8))
+            root.addView(card, kit.lp(top = 12))
+        }
         return scroll
     }
 
@@ -346,7 +391,13 @@ class MainActivity : Activity() {
 
     // ---------- live refresh ----------
 
+    private var groupSig = "\u0000"
+
     private fun refresh() {
+        if (tab in 1..3) {
+            val s = paired().joinToString { it.id + engine.config.nick(it.id) }
+            if (s != groupSig) { groupSig = s; showTab(tab); return }
+        }
         offCard?.visibility = if (engine.config.active()) View.GONE else View.VISIBLE
         tvCard?.visibility = if (app.syncdeck.core.Inject.impl == null && !accessEnabled()) View.VISIBLE else View.GONE
         banner?.let { b ->
@@ -500,7 +551,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12))
         }
-        v.addView(kit.badge(iconOf(type)))
+        val idForColor = dev?.id ?: engine.config.peers().values.firstOrNull { it.name == name && it.type == type }?.id
+        val picked = idForColor?.let { engine.config.color(it) } ?: 0
+        v.addView(kit.badge(iconOf(type), 46, if (picked != 0) picked else null))
         val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(14), 0, 0, 0) }
         val devId0 = dev?.id ?: engine.config.peers().values.firstOrNull { it.name == name && it.type == type }?.id
         val shown = (devId0?.let { engine.config.nick(it) } ?: "").ifEmpty { name }
@@ -534,6 +587,13 @@ class MainActivity : Activity() {
             .setPositiveButton("Save") { _, _ ->
                 val t = et.text.toString().trim()
                 engine.config.setNick(id, if (t == original) "" else t)
+                lastSig = ""
+                refresh()
+            }
+            .setNeutralButton("Colour") { _, _ ->
+                val cols = intArrayOf(0, 0xFF22C55E.toInt(), 0xFF3B82F6.toInt(), 0xFFF59E0B.toInt(), 0xFF8B5CF6.toInt(), 0xFFEF4444.toInt())
+                val i = cols.indexOf(engine.config.color(id)).coerceAtLeast(0)
+                engine.config.setColor(id, cols[(i + 1) % cols.size])
                 lastSig = ""
                 refresh()
             }
