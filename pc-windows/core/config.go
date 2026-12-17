@@ -80,7 +80,12 @@ func LoadConfig() (*Config, error) { return LoadConfigFrom(configPath()) }
 func LoadConfigFrom(path string) (*Config, error) {
 	c := &Config{path: path, Peers: map[string]Peer{}, SpeedCap: "auto", Mode: "auto", Accent: "cyan", SchedFrom: "23:00", SchedTo: "07:00"}
 	if data, err := os.ReadFile(path); err == nil {
-		_ = json.Unmarshal(data, c)
+		if json.Unmarshal(data, c) != nil {
+			// The file is damaged: fall back to the last good copy so pairings are not lost.
+			if bak, e := os.ReadFile(path + ".bak"); e == nil && json.Unmarshal(bak, c) == nil {
+				_ = os.WriteFile(path, bak, 0o600)
+			}
+		}
 		if c.Peers == nil {
 			c.Peers = map[string]Peer{}
 		}
@@ -119,6 +124,10 @@ func (c *Config) saveLocked() error {
 	data, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
+	}
+	// Keep the previous valid file as the last-good copy.
+	if old, err := os.ReadFile(c.path); err == nil && json.Valid(old) {
+		_ = os.WriteFile(c.path+".bak", old, 0o600)
 	}
 	tmp := c.path + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {

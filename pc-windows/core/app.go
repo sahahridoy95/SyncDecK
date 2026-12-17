@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
@@ -44,6 +45,7 @@ type App struct {
 	stream  *http.Client // no overall timeout, for big files
 	Lim     *Limiter
 	Tr      *Transfers
+	Stats   *Stats
 
 	inputConn net.PacketConn
 	svc       *Services
@@ -62,6 +64,12 @@ func New(cfg *Config, udpPort, httpPort int) *App {
 		Lim:     &Limiter{},
 		Tr:      &Transfers{},
 	}
+	sp := ""
+	if cfg.path != "" {
+		sp = filepath.Join(filepath.Dir(cfg.path), "syncdeck-stats.json")
+	}
+	a.Stats = NewStats(sp)
+	a.Tr.OnDone = a.Stats.Record
 	a.applyCap()
 	a.Disc.Mute = func() bool { return !a.Active() }
 	return a
@@ -134,6 +142,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/ui/screenurl", a.local(a.uiScreenURL))
 	mux.HandleFunc("/ui/update", a.local(a.uiUpdate))
 	mux.HandleFunc("/ui/speed", a.local(a.uiSpeed))
+	mux.HandleFunc("/ui/transfer", a.local(a.uiTransfer))
+	mux.HandleFunc("/ui/health", a.local(a.uiHealth))
 	mux.HandleFunc("/ui/autostart", a.local(a.uiAutostart))
 	mux.HandleFunc("/", a.index)
 	return mux

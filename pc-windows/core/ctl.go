@@ -110,6 +110,12 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 		out["gamePct"] = pct
 		out["gameErr"] = gerr
 		out["mac"] = primaryMAC()
+		si := ReadSysInfo()
+		out["cpu"] = si.CPU
+		out["ramUsed"] = si.RAMUsed
+		out["diskFree"] = si.DiskFree
+		out["diskTotal"] = si.DiskTotal
+		out["uptime"] = si.UptimeSec
 	case "key":
 		keyCombo(q.K)
 	case "tasks":

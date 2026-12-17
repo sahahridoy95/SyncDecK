@@ -29,13 +29,14 @@ class Engine private constructor(private val appCtx: Context) {
     private var started = false
     private var pending: Pending? = null
     val limiter = Limiter()
+    val stats = Stats(appCtx)
     val transfers = CopyOnWriteArrayList<Transfer>()
     private var nextId = 0
 
     /** Last time something needed us (screen open, another device talking to us, a transfer). */
     @Volatile var lastActive = System.currentTimeMillis()
     fun touch() { lastActive = System.currentTimeMillis() }
-    fun isBusy() = transfers.any { it.status == "active" }
+    fun isBusy() = transfers.any { it.live() }
 
     /** Called when another device asks to pair, so the service can show the code even if the app is closed. */
     @Volatile var onPairShown: ((String, String) -> Unit)? = null
@@ -59,9 +60,24 @@ class Engine private constructor(private val appCtx: Context) {
     }
 
     fun finish(t: Transfer, err: String?) {
+        if (t.cancelled) { t.err = "cancelled"; t.status = "cancelled"; return }
         t.err = err ?: ""
         t.status = if (err == null) "done" else "error"
+        if (err == null) stats.record(t.dir, t.done, System.currentTimeMillis() - t.start)
     }
+
+    /** Pause, resume, cancel or remove a transfer row. */
+    fun control(id: Int, action: String) {
+        val t = transfers.firstOrNull { it.id == id } ?: return
+        when (action) {
+            "pause" -> if (t.live()) { t.paused = true; t.status = "paused" }
+            "resume" -> if (t.live()) { t.paused = false; t.status = "active" }
+            "cancel" -> if (t.live()) { t.cancelled = true; t.paused = false }
+            "clear" -> if (!t.live()) transfers.remove(t)
+        }
+    }
+
+    fun clearFinished() { transfers.removeAll { !it.live() } }
 
     @Synchronized
     fun start() {
@@ -359,7 +375,7 @@ class Engine private constructor(private val appCtx: Context) {
                 t.total = c.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
                 val tg = Storage.open(appCtx, name)
                 target = tg
-                ThrottledInputStream(c.inputStream, limiter, { t.done += it }).use { it.copyTo(tg.out, 65536) }
+                ThrottledInputStream(c.inputStream, limiter, { t.done += it }, { t.gate() }).use { it.copyTo(tg.out, 65536) }
                 ok = t.total < 0 || t.done == t.total
                 if (!ok) t.err = "incomplete"
                 c.disconnect()
@@ -383,7 +399,7 @@ class Engine private constructor(private val appCtx: Context) {
                 val c = open(dev, "PUT", "/api/upload", mapOf("name" to name))
                 c.doOutput = true
                 c.setFixedLengthStreamingMode(size)
-                ThrottledInputStream(input, limiter, { t.done += it }).use { ins ->
+                ThrottledInputStream(input, limiter, { t.done += it }, { t.gate() }).use { ins ->
                     c.outputStream.use { ins.copyTo(it, 65536) }
                 }
                 ok = c.responseCode == 200
@@ -410,6 +426,7 @@ class Engine private constructor(private val appCtx: Context) {
             while (left > 0) {
                 val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
                 if (n < 0) break
+                t.gate()
                 limiter.acquire(n)
                 target.out.write(buf, 0, n)
                 t.done += n
@@ -569,7 +586,7 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
         }
         val whole = !partial
         val t = if (whole) e.newTransfer(f.name, e.config.peers()[peer]?.name ?: peer, "up", len) else null
-        val stream = ThrottledInputStream(input, e.limiter, { n -> e.touch(); if (t != null) t.done += n }) {
+        val stream = ThrottledInputStream(input, e.limiter, { n -> e.touch(); if (t != null) t.done += n }, { t?.gate() }) {
             if (t != null) e.finish(t, if (t.done >= t.total) null else "stopped")
         }
         val ext = f.name.substringAfterLast('.', "").lowercase()

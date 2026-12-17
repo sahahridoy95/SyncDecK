@@ -98,9 +98,16 @@ type throttledReader struct {
 	r   io.Reader
 	lim *Limiter
 	cb  func(n int)
+	// gate, when set, is checked before every chunk (pause / cancel).
+	gate func() error
 }
 
 func (t *throttledReader) Read(p []byte) (int, error) {
+	if t.gate != nil {
+		if err := t.gate(); err != nil {
+			return 0, err
+		}
+	}
 	if len(p) > chunk {
 		p = p[:chunk]
 	}

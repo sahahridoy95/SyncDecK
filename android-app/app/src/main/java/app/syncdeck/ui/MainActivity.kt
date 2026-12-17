@@ -43,6 +43,11 @@ class MainActivity : Activity() {
     private var tvCard: LinearLayout? = null
     private var devicesBox: LinearLayout? = null
     private var transfersBox: LinearLayout? = null
+    private var dashBox: LinearLayout? = null
+    private var lastDash = 0L
+    private var healthText: String? = null
+    private var transfersSig = ""
+    private val trViews = HashMap<Int, Pair<View, TextView>>()
     private var shareBtn: TextView? = null
     private var lastSig = ""
     private var themeSig = ""
@@ -187,7 +192,7 @@ class MainActivity : Activity() {
         tab = i
         lastTab = i
         lastSig = ""
-        banner = null; updateBox = null; heroTitle = null; heroSub = null; offCard = null; tvCard = null; devicesBox = null; transfersBox = null; shareBtn = null
+        dashBox = null; banner = null; updateBox = null; heroTitle = null; heroSub = null; offCard = null; tvCard = null; devicesBox = null; transfersBox = null; shareBtn = null
         tabBar.removeAllViews()
         val names = listOf("Home", "Transfers", "Settings")
         for ((n, label) in names.withIndex()) {
@@ -269,6 +274,9 @@ class MainActivity : Activity() {
         hero.addView(heroSub!!, kit.lp(top = 2))
         root.addView(hero, kit.lp(top = 16))
         root.addView(quickRow(), kit.lp(top = 12))
+        dashBox = kit.card()
+        root.addView(dashBox, kit.lp(top = 12))
+        lastDash = 0L
         root.addView(kit.section("On this Wi-Fi"), kit.lp(top = 20, bottom = 8))
         devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(devicesBox)
@@ -340,6 +348,7 @@ class MainActivity : Activity() {
             }
         }
         transfersBox?.let { showTransfers(it) }
+        dashBox?.let { if (System.currentTimeMillis() - lastDash > 4000) { lastDash = System.currentTimeMillis(); showDash(it) } }
         val box = devicesBox ?: return
         val online = engine.discovery.online()
         val ids = online.map { it.id }.toSet()
@@ -360,25 +369,102 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun showTransfers(box: LinearLayout) {
+    private fun showDash(box: LinearLayout) {
         box.removeAllViews()
-        val list = engine.transfers.toList().asReversed()
-        if (list.isEmpty()) {
-            box.addView(kit.text("No transfers yet.", 14f, Theme.MUTED))
-            return
+        val si = app.syncdeck.core.SysInfo.read(this)
+        val sm = engine.stats.summary()
+        box.addView(kit.section("This device"))
+        val rings = LinearLayout(this).apply { weightSum = 4f }
+        fun ring(pct: Int, label: String, color: Int) {
+            rings.addView(RingView(this, pct, label, color), LinearLayout.LayoutParams(0, kit.dp(96), 1f))
         }
-        for (t in list.take(8)) {
-            val arrow = if (t.dir == "down") "Down" else "Up"
-            val state = when {
-                t.status == "error" -> "failed: ${t.err}"
-                t.status == "done" -> "done"
-                t.total > 0 -> "${Kit.size(t.done)} / ${Kit.size(t.total)}"
-                else -> Kit.size(t.done)
+        ring(si.battery, if (si.charging) "Charging" else "Battery", Theme.OK)
+        ring(si.ramUsedPct, "Memory", Theme.ACCENT)
+        ring(if (si.storageTotal > 0) ((si.storageTotal - si.storageFree) * 100 / si.storageTotal).toInt() else -1, "Storage", Theme.accent2())
+        ring(if (si.tempC >= 0) (si.tempC * 100 / 60).coerceIn(0, 100) else -1, if (si.tempC >= 0) "${si.tempC} C" else "Heat", if (si.tempC >= 45) Theme.BAD else Theme.OK)
+        box.addView(rings, kit.lp(top = 8))
+        box.addView(kit.text("Today: got ${Kit.size(sm.todayIn)}, sent ${Kit.size(sm.todayOut)}  -  average ${Kit.size(sm.avgSpeed)}/s", 12f, Theme.MUTED), kit.lp(top = 10))
+        box.addView(WeekBars(this, sm.week), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(80)).apply { topMargin = kit.dp(6) })
+        val up = (System.currentTimeMillis() - engine.stats.bootAt) / 60000
+        box.addView(kit.text("App running for ${if (up >= 60) "${up / 60}h ${up % 60}m" else "${up}m"}", 12f, Theme.MUTED), kit.lp(top = 6))
+        val h = healthText
+        if (h != null) box.addView(kit.text(h, 12f, Theme.TEXT), kit.lp(top = 8))
+        val row = LinearLayout(this)
+        row.addView(kit.button("Check health") {
+            val r = app.syncdeck.core.Health.run(this, engine)
+            healthText = "Health ${r.first}/100\n" + r.second.joinToString("\n") { (if (it.ok) "OK   " else "Check   ") + it.name + " - " + it.note }
+            lastDash = 0L
+            refresh()
+        }, kit.weight(0, 4))
+        row.addView(kit.button("Clean cache") {
+            val n = app.syncdeck.core.Health.clearCache(this)
+            healthText = "Cleaned ${app.syncdeck.core.Health.fmt(n)} of temporary files. Your own files were not touched."
+            lastDash = 0L
+            refresh()
+        }, kit.weight(4, 0))
+        box.addView(row, kit.lp(top = 10))
+    }
+
+    private fun showTransfers(box: LinearLayout) {
+        val list = engine.transfers.toList().asReversed()
+        list.forEach { it.sample() }
+        val sig = list.joinToString { "${it.id}${it.status}" }
+        if (sig != transfersSig) {
+            transfersSig = sig
+            box.removeAllViews()
+            trViews.clear()
+            if (list.isEmpty()) {
+                box.addView(kit.text("No transfers yet.", 14f, Theme.MUTED))
+                return
             }
-            val col = if (t.status == "error") Theme.BAD else if (t.status == "done") Theme.OK else Theme.TEXT
-            box.addView(kit.text("$arrow  ${t.name}  -  ${t.peer}  -  $state", 13f, col).apply {
-                setPadding(0, kit.dp(4), 0, kit.dp(4))
+            if (list.any { !it.live() }) box.addView(kit.text("Clear finished", 13f, Theme.ACCENT).also {
+                it.setPadding(kit.dp(4), kit.dp(6), kit.dp(4), kit.dp(10))
+                kit.clickable(it, 10) { engine.clearFinished(); refresh() }
             })
+            for (t in list.take(12)) {
+                val card = kit.card()
+                val title = kit.text((if (t.dir == "down") "Receiving  " else "Sending  ") + t.name, 14f, Theme.TEXT, true)
+                val info = kit.text("", 12f, Theme.MUTED)
+                val bar = object : View(this) {
+                    override fun onDraw(c: android.graphics.Canvas) {
+                        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                        val r = height / 2f
+                        p.color = Theme.CARD2
+                        c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, p)
+                        val pc = if (t.total > 0) (t.done.toFloat() / t.total).coerceIn(0f, 1f) else if (t.status == "done") 1f else 0f
+                        p.color = if (t.status == "error" || t.status == "cancelled") Theme.BAD else if (t.status == "done") Theme.OK else Theme.ACCENT
+                        c.drawRoundRect(0f, 0f, width * pc, height.toFloat(), r, r, p)
+                    }
+                }
+                card.addView(title)
+                card.addView(info, kit.lp(top = 2))
+                card.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(8)).apply { topMargin = kit.dp(8) })
+                val acts = LinearLayout(this)
+                if (t.live()) {
+                    acts.addView(kit.button(if (t.status == "paused") "Resume" else "Pause") {
+                        engine.control(t.id, if (t.status == "paused") "resume" else "pause"); refresh()
+                    }, kit.weight(0, 4))
+                    acts.addView(kit.button("Cancel") { engine.control(t.id, "cancel"); refresh() }, kit.weight(4, 0))
+                } else {
+                    acts.addView(kit.button("Remove") { engine.control(t.id, "clear"); refresh() }, kit.weight(0, 0))
+                }
+                card.addView(acts, kit.lp(top = 10))
+                box.addView(card, kit.lp(bottom = 10))
+                trViews[t.id] = Pair(bar, info)
+            }
+        }
+        for (t in list) {
+            val v = trViews[t.id] ?: continue
+            v.second.text = t.peer + "  -  " + when {
+                t.status == "error" -> "failed: ${t.err}"
+                t.status == "cancelled" -> "cancelled"
+                t.status == "done" -> "done, ${Kit.size(t.done)}"
+                t.status == "paused" -> "paused at ${Kit.size(t.done)}"
+                else -> (if (t.total > 0) "${Kit.size(t.done)} of ${Kit.size(t.total)}" else Kit.size(t.done)) +
+                    (if (t.speed > 0) "  -  ${Kit.size(t.speed)}/s" else "") +
+                    (if (t.speed > 0 && t.total > t.done) "  -  about ${(t.total - t.done) / t.speed}s left" else "")
+            }
+            v.first.invalidate()
         }
     }
 

@@ -219,7 +219,7 @@ func (a *App) apiFile(w http.ResponseWriter, r *http.Request) {
 	tw := &throttledWriter{w: w, lim: a.Lim}
 	var body io.ReadSeeker = f
 	if tr != nil {
-		body = &countSeeker{ReadSeeker: f, add: func(n int) { a.Tr.Progress(tr, n) }}
+		body = &countSeeker{ReadSeeker: f, add: func(n int) { a.Tr.Progress(tr, n) }, gate: func() error { return a.Tr.Gate(tr) }}
 	}
 	http.ServeContent(tw, r, st.Name(), st.ModTime(), body)
 	if tr != nil {
@@ -233,10 +233,16 @@ func (a *App) apiFile(w http.ResponseWriter, r *http.Request) {
 
 type countSeeker struct {
 	io.ReadSeeker
-	add func(int)
+	add  func(int)
+	gate func() error
 }
 
 func (c *countSeeker) Read(p []byte) (int, error) {
+	if c.gate != nil {
+		if err := c.gate(); err != nil {
+			return 0, err
+		}
+	}
 	n, err := c.ReadSeeker.Read(p)
 	if n > 0 {
 		c.add(n)
@@ -259,7 +265,7 @@ func (a *App) apiUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tr := a.Tr.Add(filepath.Base(dst), a.Cfg.PeerName(r.Header.Get("X-Peer-Id")), "down", r.ContentLength)
-	body := &throttledReader{r: r.Body, lim: a.Lim, cb: func(n int) { a.Tr.Progress(tr, n) }}
+	body := &throttledReader{r: r.Body, lim: a.Lim, cb: func(n int) { a.Tr.Progress(tr, n) }, gate: func() error { return a.Tr.Gate(tr) }}
 	n, err := io.Copy(f, body)
 	f.Close()
 	if err == nil && r.ContentLength >= 0 && n != r.ContentLength {
@@ -355,7 +361,7 @@ func (a *App) Download(dev Device, share, rel string) {
 			a.Tr.Finish(tr, err)
 			return
 		}
-		_, err = io.Copy(f, &throttledReader{r: resp.Body, lim: a.Lim, cb: func(n int) { a.Tr.Progress(tr, n) }})
+		_, err = io.Copy(f, &throttledReader{r: resp.Body, lim: a.Lim, cb: func(n int) { a.Tr.Progress(tr, n) }, gate: func() error { return a.Tr.Gate(tr) }})
 		f.Close()
 		if err == nil && resp.ContentLength >= 0 && tr.Done != resp.ContentLength {
 			err = errors.New("incomplete")
@@ -383,7 +389,7 @@ func (a *App) Send(dev Device, file string) error {
 	tr := a.Tr.Add(st.Name(), dev.Name, "up", st.Size())
 	go func() {
 		defer f.Close()
-		body := &throttledReader{r: f, lim: a.Lim, cb: func(n int) { a.Tr.Progress(tr, n) }}
+		body := &throttledReader{r: f, lim: a.Lim, cb: func(n int) { a.Tr.Progress(tr, n) }, gate: func() error { return a.Tr.Gate(tr) }}
 		req, err := a.authReq("PUT", devURL(dev, "/api/upload", url.Values{"name": {st.Name()}}), body, dev)
 		if err != nil {
 			a.Tr.Finish(tr, err)

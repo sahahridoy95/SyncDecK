@@ -58,6 +58,14 @@ object Control {
                     val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
                     out.put("volume", am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max)
                     out.put("brightness", Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) * 100 / 255)
+                    val si = SysInfo.read(ctx)
+                    out.put("battery", si.battery)
+                    out.put("charging", si.charging)
+                    out.put("temp", si.tempC)
+                    out.put("ramUsed", si.ramUsedPct)
+                    out.put("diskFree", si.storageFree)
+                    out.put("diskTotal", si.storageTotal)
+                    out.put("uptime", si.uptimeSec)
                 }
                 "media" -> when (q.optString("k")) {
                     "playpause" -> mediaKey(am, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
