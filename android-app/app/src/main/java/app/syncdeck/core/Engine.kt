@@ -110,10 +110,36 @@ class Engine private constructor(private val appCtx: Context) {
     fun info(): Reply = Reply(200, JSONObject().put("id", self.id).put("name", self.name)
         .put("type", self.type).put("v", Protocol.VERSION))
 
+    // Stops one device on the Wi-Fi from spamming pairing requests or guessing the code.
+    private val pairHits = HashMap<String, MutableList<Long>>()
+    private val pairFails = HashMap<String, Int>()
+    private val pairBlock = HashMap<String, Long>()
+
+    private fun pairLocked(ip: String): Boolean = (pairBlock[ip] ?: 0L) > System.currentTimeMillis()
+
+    private fun pairLock(ip: String) { pairBlock[ip] = System.currentTimeMillis() + 600_000L }
+
+    private fun pairFail(ip: String): Boolean {
+        val n = (pairFails[ip] ?: 0) + 1
+        pairFails[ip] = n
+        return n >= 8
+    }
+
+    private fun pairGuardAllow(ip: String): Boolean {
+        val now = System.currentTimeMillis()
+        if (pairLocked(ip)) return false
+        val l = pairHits.getOrPut(ip) { mutableListOf() }
+        l.removeAll { now - it >= 60_000L }
+        if (l.size >= 4) return false
+        l.add(now)
+        return true
+    }
+
     /** Another device wants to pair: we create a code and show it on OUR screen. */
     @Synchronized
-    fun onPairRequest(b: JSONObject): Reply {
+    fun onPairRequest(b: JSONObject, ip: String = ""): Reply {
         if (!config.active()) return reply(503, false, "switched off")
+        if (!pairGuardAllow(ip)) return reply(429, false, "too many requests")
         val id = b.optString("id")
         if (id.isEmpty()) return reply(400, false, "bad request")
         touch()
@@ -129,7 +155,8 @@ class Engine private constructor(private val appCtx: Context) {
     }
 
     @Synchronized
-    fun onPairConfirm(b: JSONObject): Reply {
+    fun onPairConfirm(b: JSONObject, ip: String = ""): Reply {
+        if (pairLocked(ip)) return reply(429, false, "locked for a while")
         val id = b.optString("id")
         val p = pending
         if (p == null || p.peerId != id || System.currentTimeMillis() > p.expires) {
@@ -139,9 +166,11 @@ class Engine private constructor(private val appCtx: Context) {
         p.attempts++
         if (p.attempts > 5) {
             pending = null
+            pairLock(ip)
             return reply(403, false, "too many attempts")
         }
         if (!MessageDigest.isEqual(p.code.toByteArray(), b.optString("code").toByteArray())) {
+            if (pairFail(ip)) pairLock(ip)
             return reply(403, false, "wrong code")
         }
         val token = Config.randHex(32)
@@ -496,7 +525,7 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
     private fun authPeer(s: IHTTPSession): String? {
         var id = s.headers["x-peer-id"]
         var tok = s.headers["x-token"]
-        if (id.isNullOrEmpty()) {
+        if (id.isNullOrEmpty() && s.method == Method.GET) {
             id = s.parms["pid"]
             tok = s.parms["tok"]
         }
@@ -511,25 +540,28 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
             val uri = session.uri
             when (uri) {
                 "/api/info" -> return out(e.info())
-                "/api/pair/request" -> return if (post) out(e.onPairRequest(body(session))) else err(400, "bad request")
-                "/api/pair/confirm" -> return if (post) out(e.onPairConfirm(body(session))) else err(400, "bad request")
+                "/api/pair/request" -> return if (post) out(e.onPairRequest(body(session), session.remoteIpAddress ?: "")) else err(400, "bad request")
+                "/api/pair/confirm" -> return if (post) out(e.onPairConfirm(body(session), session.remoteIpAddress ?: "")) else err(400, "bad request")
                 "/api/ping" -> return out(e.onPing(session.headers["x-peer-id"], session.headers["x-token"]))
                 "/api/unpair" -> return if (post) out(e.onUnpair(session.headers["x-peer-id"], session.headers["x-token"])) else err(400, "bad request")
                 "/api/ctl" -> {
                     if (!e.config.active()) return err(503, "switched off")
-                    authPeer(session) ?: return err(401, "not paired")
+                    val who = authPeer(session) ?: return err(401, "not paired")
+                    if (e.config.levelRank(e.config.level(who)) < 3) return err(403, "no permission")
                     val q = if (session.method == Method.POST) body(session) else JSONObject().put("a", session.parms["a"] ?: "")
                     return out(Reply(200, Control.handle(e.context, q)))
                 }
                 "/api/screen" -> {
                     if (!e.config.active()) return err(503, "switched off")
-                    authPeer(session) ?: return err(401, "not paired")
+                    val who = authPeer(session) ?: return err(401, "not paired")
+                    if (e.config.levelRank(e.config.level(who)) < 3) return err(403, "no permission")
                     if (!ScreenFeed.running) return err(404, "not sharing the screen")
                     return newChunkedResponse(Response.Status.OK, "multipart/x-mixed-replace; boundary=frame", MjpegStream())
                 }
                 "/api/shares", "/api/list", "/api/file", "/api/upload" -> {
                     if (!e.config.active()) return err(503, "switched off")
                     val peer = authPeer(session) ?: return err(401, "not paired")
+                    if (uri == "/api/upload" && e.config.levelRank(e.config.level(peer)) < 2) return err(403, "no permission")
                     return files(session, uri, peer)
                 }
             }

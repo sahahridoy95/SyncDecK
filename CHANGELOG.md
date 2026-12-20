@@ -2,6 +2,13 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 28
+- Access levels per paired device: Full, Files only, View only (PC dashboard and phone "Access").
+- Pairing protection: a device that asks too often or guesses the code is locked out for 10 minutes.
+- Pairing tokens in a web address work only for plain reads, never for actions.
+- Security log on the PC shows blocked pairing tries and denied requests.
+- Sharing-service passwords are longer.
+
 ## Build 26 and later
 - Phone and TV menu is now five groups: Devices, Files, Play, Control, Settings.
 - Nicknames and colours for paired devices on the phone.

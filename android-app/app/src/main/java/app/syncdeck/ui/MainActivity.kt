@@ -566,6 +566,10 @@ class MainActivity : Activity() {
                 it.setPadding(kit.dp(10), kit.dp(10), kit.dp(10), kit.dp(10))
                 kit.clickable(it, 10) { if (id != null) renameDevice(id, shown, name) }
             })
+            v.addView(kit.text("Access", 13f, Theme.MUTED).also {
+                it.setPadding(kit.dp(10), kit.dp(10), kit.dp(10), kit.dp(10))
+                kit.clickable(it, 10) { if (id != null) accessDialog(id, shown) }
+            })
             v.addView(kit.text("Forget", 13f, Theme.MUTED).also {
                 it.setPadding(kit.dp(12), kit.dp(10), kit.dp(12), kit.dp(10))
                 kit.clickable(it, 10) { if (id != null) confirmForget(name, listOf(id)) }
@@ -596,6 +600,18 @@ class MainActivity : Activity() {
                 engine.config.setColor(id, cols[(i + 1) % cols.size])
                 lastSig = ""
                 refresh()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun accessDialog(id: String, label: String) {
+        val names = arrayOf("Full: files and control", "Files only", "View only: browse and download")
+        val keys = arrayOf("all", "files", "view")
+        val cur = keys.indexOf(engine.config.level(id)).coerceAtLeast(0)
+        android.app.AlertDialog.Builder(this).setTitle("What can $label do here?")
+            .setSingleChoiceItems(names, cur) { d, i ->
+                engine.config.setLevel(id, keys[i])
+                d.dismiss()
             }
             .setNegativeButton("Cancel", null).show()
     }

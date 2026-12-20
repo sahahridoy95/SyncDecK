@@ -175,8 +175,24 @@ class Config(ctx: Context) {
         sp.edit().apply { if (n.isEmpty()) remove("nick_$id") else putString("nick_$id", n) }.apply()
     }
 
-    fun checkToken(id: String, token: String) =
-        token.isNotEmpty() && peers()[id]?.token == token
+    fun checkToken(id: String, token: String): Boolean {
+        val t = peers()[id]?.token ?: return false
+        return token.isNotEmpty() && java.security.MessageDigest.isEqual(t.toByteArray(), token.toByteArray())
+    }
+
+    /** What a paired device may do here: "all" (default), "files" or "view". Unknown devices get "view". */
+    fun level(id: String): String {
+        if (peers()[id] == null) return "view"
+        val l = sp.getString("level_$id", "all") ?: "all"
+        return if (l == "files" || l == "view") l else "all"
+    }
+
+    fun setLevel(id: String, level: String) {
+        if (level != "all" && level != "files" && level != "view") return
+        sp.edit().apply { if (level == "all") remove("level_$id") else putString("level_$id", level) }.apply()
+    }
+
+    fun levelRank(l: String) = when (l) { "view" -> 1; "files" -> 2; else -> 3 }
 
     companion object {
         fun randHex(bytes: Int): String {

@@ -46,6 +46,8 @@ type App struct {
 	Lim     *Limiter
 	Tr      *Transfers
 	Stats   *Stats
+	Sec     *SecLog
+	guard   *pairGuard
 
 	inputConn net.PacketConn
 	svc       *Services
@@ -63,6 +65,8 @@ func New(cfg *Config, udpPort, httpPort int) *App {
 		stream:  &http.Client{},
 		Lim:     &Limiter{},
 		Tr:      &Transfers{},
+		Sec:     &SecLog{},
+		guard:   newPairGuard(),
 	}
 	sp := ""
 	if cfg.path != "" {
@@ -145,6 +149,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/ui/transfer", a.local(a.uiTransfer))
 	mux.HandleFunc("/ui/health", a.local(a.uiHealth))
 	mux.HandleFunc("/ui/peerstyle", a.local(a.uiPeerStyle))
+	mux.HandleFunc("/ui/peerlevel", a.local(a.uiPeerLevel))
+	mux.HandleFunc("/ui/seclog", a.local(a.uiSecLog))
 	mux.HandleFunc("/ui/junk", a.local(a.uiJunk))
 	mux.HandleFunc("/ui/qr", a.local(a.uiQR))
 	mux.HandleFunc("/ui/shot", a.local(a.uiShot))
@@ -203,6 +209,11 @@ func (a *App) apiPairRequest(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]any{"ok": false, "error": "bad request"})
 		return
 	}
+	if !a.guard.Allow(remoteIP(r)) {
+		a.Sec.Add("blocked", "Too many pairing requests from "+remoteIP(r))
+		writeJSON(w, 429, map[string]any{"ok": false, "error": "too many requests"})
+		return
+	}
 	a.pairMu.Lock()
 	if a.pend != nil && time.Now().Before(a.pend.Expires) && a.pend.PeerID != q.ID {
 		a.pairMu.Unlock()
@@ -221,6 +232,11 @@ func (a *App) apiPairConfirm(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]any{"ok": false, "error": "bad request"})
 		return
 	}
+	ip := remoteIP(r)
+	if a.guard.Blocked(ip) {
+		writeJSON(w, 429, map[string]any{"ok": false, "error": "locked for a while"})
+		return
+	}
 	a.pairMu.Lock()
 	defer a.pairMu.Unlock()
 	p := a.pend
@@ -232,10 +248,15 @@ func (a *App) apiPairConfirm(w http.ResponseWriter, r *http.Request) {
 	p.Attempts++
 	if p.Attempts > pairMaxAttempts {
 		a.pend = nil
+		a.guard.Lock(ip)
+		a.Sec.Add("blocked", "Wrong pairing codes from "+ip+"; locked 10 minutes")
 		writeJSON(w, 403, map[string]any{"ok": false, "error": "too many attempts"})
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(p.Code), []byte(q.Code)) != 1 {
+		if a.guard.Fail(ip) {
+			a.Sec.Add("blocked", "Wrong pairing codes from "+ip+"; locked 10 minutes")
+		}
 		writeJSON(w, 403, map[string]any{"ok": false, "error": "wrong code"})
 		return
 	}
@@ -246,6 +267,7 @@ func (a *App) apiPairConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	a.Cfg.dropTwins(Peer{ID: p.PeerID, Name: p.PeerName, Type: p.PeerType})
 	a.pend = nil
+	a.Sec.Add("paired", p.PeerName+" paired")
 	writeJSON(w, 200, map[string]any{"ok": true, "token": token, "id": a.Self.ID, "name": a.Self.Name, "type": a.Self.Type})
 }
 

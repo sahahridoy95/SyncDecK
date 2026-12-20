@@ -39,6 +39,14 @@ func (a *App) index(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(strings.Replace(uiHTML, "__UI_TOKEN__", a.uiToken, 1)))
 }
 
+// lvl gives the access level shown in the dashboard (all when unset).
+func lvl(p Peer) string {
+	if p.Level == "" {
+		return LevelAll
+	}
+	return p.Level
+}
+
 func (a *App) uiState(w http.ResponseWriter, r *http.Request) {
 	type dev struct {
 		ID     string `json:"id"`
@@ -48,19 +56,20 @@ func (a *App) uiState(w http.ResponseWriter, r *http.Request) {
 		Paired bool   `json:"paired"`
 		Nick   string `json:"nick,omitempty"`
 		Color  string `json:"color,omitempty"`
+		Level  string `json:"level,omitempty"`
 	}
 	var devs []dev
 	seen := map[string]bool{}
 	for _, d := range a.Disc.Online() {
 		seen[d.ID] = true
 		pr := a.Cfg.PeerByID(d.ID)
-		devs = append(devs, dev{d.ID, d.Name, d.Type, d.IP, a.Cfg.IsPaired(d.ID), pr.Nick, pr.Color})
+		devs = append(devs, dev{d.ID, d.Name, d.Type, d.IP, a.Cfg.IsPaired(d.ID), pr.Nick, pr.Color, lvl(pr)})
 	}
 	a.Cfg.mu.Lock()
 	var offline []dev
 	for id, p := range a.Cfg.Peers {
 		if !seen[id] {
-			offline = append(offline, dev{p.ID, p.Name, p.Type, "", true, p.Nick, p.Color})
+			offline = append(offline, dev{p.ID, p.Name, p.Type, "", true, p.Nick, p.Color, lvl(p)})
 		}
 	}
 	a.Cfg.mu.Unlock()

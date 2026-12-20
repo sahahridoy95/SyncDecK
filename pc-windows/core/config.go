@@ -2,6 +2,7 @@ package core
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"os"
@@ -18,6 +19,7 @@ type Peer struct {
 	Token string `json:"token"`
 	Nick  string `json:"nick,omitempty"`  // name chosen by the user
 	Color string `json:"color,omitempty"` // accent colour chosen by the user (#RRGGBB)
+	Level string `json:"level,omitempty"` // what this device may do here: all (default), files, view
 }
 
 // Config is saved locally as JSON. Nothing is ever sent to the cloud.
@@ -158,7 +160,38 @@ func (c *Config) CheckToken(id, token string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	p, ok := c.Peers[id]
-	return ok && token != "" && p.Token == token
+	return ok && token != "" && subtle.ConstantTimeCompare([]byte(p.Token), []byte(token)) == 1
+}
+
+// PeerLevel is what a paired device may do here. Unknown devices get the lowest level.
+func (c *Config) PeerLevel(id string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p, ok := c.Peers[id]
+	if !ok {
+		return LevelView
+	}
+	if p.Level == LevelFiles || p.Level == LevelView {
+		return p.Level
+	}
+	return LevelAll
+}
+
+// SetPeerLevel changes what a paired device may do here.
+func (c *Config) SetPeerLevel(id, level string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p, ok := c.Peers[id]
+	if !ok || (level != LevelAll && level != LevelFiles && level != LevelView) {
+		return false
+	}
+	if level == LevelAll {
+		level = ""
+	}
+	p.Level = level
+	c.Peers[id] = p
+	_ = c.saveLocked()
+	return true
 }
 
 func (c *Config) SetSpeedCap(v string) error {

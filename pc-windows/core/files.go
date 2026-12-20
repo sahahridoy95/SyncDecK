@@ -117,13 +117,15 @@ func uniquePath(dir, name string) string {
 
 // ---------- server side: other devices use these ----------
 
-// authed accepts the pairing token in headers (apps/players) or in the URL (browser playback).
+// authed accepts the pairing token in headers (apps/players) or, for plain reads only, in the URL (browser playback).
+// It also checks what the paired device is allowed to do.
 func (a *App) authed(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, tok := r.Header.Get("X-Peer-Id"), r.Header.Get("X-Token")
-		if id == "" {
+		if id == "" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 			id, tok = r.URL.Query().Get("pid"), r.URL.Query().Get("tok")
 		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if !a.Active() {
 			writeJSON(w, 503, map[string]any{"ok": false, "error": "switched off"})
 			return
@@ -132,8 +134,23 @@ func (a *App) authed(h http.HandlerFunc) http.HandlerFunc {
 			writeJSON(w, 401, map[string]any{"ok": false, "error": "not paired"})
 			return
 		}
+		if levelRank(a.Cfg.PeerLevel(id)) < needRank(r.URL.Path) {
+			a.Sec.Add("denied", a.peerLabel(id)+" tried "+r.URL.Path+" without permission")
+			writeJSON(w, 403, map[string]any{"ok": false, "error": "no permission"})
+			return
+		}
 		h(w, r)
 	}
+}
+
+func (a *App) peerLabel(id string) string {
+	if p := a.Cfg.PeerByID(id); p.ID != "" {
+		if p.Nick != "" {
+			return p.Nick
+		}
+		return p.Name
+	}
+	return "unknown device"
 }
 
 func (a *App) apiShares(w http.ResponseWriter, r *http.Request) {

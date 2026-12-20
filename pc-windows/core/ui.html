@@ -106,6 +106,7 @@ a.appendChild(btn("Send",async()=>{const r=await api("/ui/send",{id:d.id});if(!r
 a.appendChild(btn("Send folder",async()=>{const r=await api("/ui/sendzip",{id:d.id});if(!r.ok)alert(r.j.error||"Failed")},"sm ghost"));
 a.appendChild(btn("Control",()=>{remoteId=d.id;sub="remote";go("control")},"sm ghost"))}
 else if(!d.paired&&online)a.appendChild(btn("Pair",()=>startPair(d),"sm"));
+if(d.paired)a.appendChild(btn("Access: "+({all:"Full",files:"Files",view:"View"})[d.level||"all"],async()=>{const o=["all","files","view"];await api("/ui/peerlevel",{id:d.id,level:o[(o.indexOf(d.level||"all")+1)%3]});lastKey="";tick()},"sm ghost"));
 if(d.paired)a.appendChild(btn("Rename",async()=>{const nk=prompt("Nickname for this device (empty = original name)",d.nick||d.name);if(nk===null)return;const cs=["","#22C55E","#3B82F6","#F59E0B","#8B5CF6","#EF4444"];const ci=cs.indexOf(d.color||"");await api("/ui/peerstyle",{id:d.id,nick:nk==d.name?"":nk,color:cs[(ci+1)%cs.length]});lastKey="";tick()},"sm ghost"));
 if(d.paired)a.appendChild(btn("Forget",async()=>{if(confirm("Forget "+d.name+"? You can pair again anytime.")){await api("/ui/forget",{id:d.id});lastKey="";tick()}},"sm ghost"));
 e.appendChild(a);return e}
@@ -235,7 +236,7 @@ const r=el("div","lg");r.style.marginTop="12px";r.appendChild(btn("Save",async()
 r.appendChild(btn("Reset",async()=>{await api("/ui/settings",{padKeys:{}});S.settings.padKeys={};render()},"ghost"));c.appendChild(r);p.appendChild(c)}
 
 function toggle(on,fn){const s=el("div","sw"+(on?" on":""));s.appendChild(el("i"));s.onclick=fn;return s}
-function renderSettings(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Settings"));const st=S.settings;
+function renderSettings(){if(!secEv.length&&!window.secLoaded){window.secLoaded=1;loadSec().then(()=>{if(page=="settings")render()})}const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Settings"));const st=S.settings;
 let c=el("div","card");c.appendChild(el("h2","","Look"));let r=el("div","lg");
 [["auto","Auto"],["dark","Dark"],["light","Light"]].forEach(([k,t])=>{const x=el("div","chip"+(st.mode==k?" on":""),t);x.onclick=async()=>{await api("/ui/settings",{mode:k});st.mode=k;applyTheme();render()};r.appendChild(x)});c.appendChild(r);
 r=el("div","lg");r.style.marginTop="12px";r.appendChild(el("span","lbl","Colour"));
@@ -246,7 +247,7 @@ r=el("div","lg");r.style.marginTop="14px";r.appendChild(toggle(st.schedOn,async(
 const f=el("input");f.type="time";f.value=st.schedFrom;f.onchange=()=>api("/ui/settings",{schedFrom:f.value});const t=el("input");t.type="time";t.value=st.schedTo;t.onchange=()=>api("/ui/settings",{schedTo:t.value});
 r.appendChild(f);r.appendChild(el("span","","and"));r.appendChild(t);c.appendChild(r);p.appendChild(c);
 c=el("div","card");c.appendChild(el("h2","","Transfers"));r=el("div","lg");r.appendChild(el("span","lbl","Speed limit"));const sc=el("select");[["auto","Safe / Auto"],["10","10 MB/s"],["25","25 MB/s"],["unlimited","Unlimited"]].forEach(([k,t])=>{const o=el("option","",t);o.value=k;sc.appendChild(o)});sc.value=S.speedCap;sc.onchange=()=>api("/ui/speed",{cap:sc.value});r.appendChild(sc);c.appendChild(r);p.appendChild(c);
-if(S.autostart.supported){c=el("div","card");c.appendChild(el("h2","","Windows"));r=el("div","lg");r.appendChild(toggle(S.autostart.enabled,async()=>{await api("/ui/autostart",{on:!S.autostart.enabled});S.autostart.enabled=!S.autostart.enabled;render()}));r.appendChild(el("div","","Start with Windows"));c.appendChild(r);p.appendChild(c)}padCard(p);aboutCard(p)}
+if(S.autostart.supported){c=el("div","card");c.appendChild(el("h2","","Windows"));r=el("div","lg");r.appendChild(toggle(S.autostart.enabled,async()=>{await api("/ui/autostart",{on:!S.autostart.enabled});S.autostart.enabled=!S.autostart.enabled;render()}));r.appendChild(el("div","","Start with Windows"));c.appendChild(r);p.appendChild(c)}padCard(p);secCard(p);aboutCard(p)}
 
 async function renderShare(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Files"));
 const f=el("div","card");f.appendChild(el("h2","","Folders this PC shares"));
@@ -266,6 +267,8 @@ let c=el("div","card");c.appendChild(el("h2","","Other devices may"));let r2=el(
 [[false,"Only read"],[true,"Read and change files"]].forEach(([v,t])=>{const x=el("div","chip"+(!!s.write==v?" on":""),t);x.onclick=async()=>{await api("/ui/svc",{write:v});renderShare()};r2.appendChild(x)});c.appendChild(r2);p.appendChild(c);
 c=el("div","card");c.appendChild(el("h2","","Guest drop link"));c.appendChild(el("div","","Someone without the app can send files to this PC from their browser for 30 minutes."));
 const g=el("div","lg");g.style.marginTop="10px";const out=el("b","");g.appendChild(btn("Make a link",async()=>{const x=await api("/ui/svc",{guest:30});if(x.j&&x.j.url){out.textContent=x.j.url;const q=await api("/ui/qr?t="+encodeURIComponent(x.j.url));if(q.ok){qrBox.innerHTML="";const im=el("img");im.width=200;im.height=200;im.alt="QR code for the guest link";im.src="data:image/svg+xml;utf8,"+encodeURIComponent(q.j.svg);qrBox.appendChild(im);qrBox.appendChild(el("div","lbl","Scan with a phone camera"))}}else out.textContent="Could not make a link"}));g.appendChild(out);c.appendChild(g);const qrBox=el("div");qrBox.style.marginTop="10px";c.appendChild(qrBox);p.appendChild(c)}
+let secEv=[];async function loadSec(){const r=await api("/ui/seclog");if(r.ok&&r.j){secEv=r.j.events||[]}}
+function secCard(p){const c=el("div","card");c.appendChild(el("h2","","Security log"));if(!secEv.length)c.appendChild(el("div","empty","Nothing to report. Blocked pairing tries and denied requests show here."));secEv.slice(0,8).forEach(e=>{const r=el("div","");r.appendChild(el("span","tag",new Date(e.at*1000).toLocaleTimeString()+"  "));r.appendChild(document.createTextNode(e.note));c.appendChild(r)});const b=btn("Refresh",async()=>{await loadSec();render()},"ghost sm");b.style.marginTop="10px";c.appendChild(b);p.appendChild(c)}
 function aboutCard(p){const c=el("div","card");c.appendChild(el("h2","","About and updates"));
 c.appendChild(el("div","","Free, open-source, no cloud. Your devices talk to each other over your own Wi-Fi."));
 const kv=el("div","kv");kv.style.marginTop="14px";[["Version",S.settings.version],["Developer","Hridoy Saha"],["Made with","Claude and GitHub"]].forEach(([a,b])=>{kv.appendChild(el("div","lbl",a));kv.appendChild(el("div","",b))});c.appendChild(kv);

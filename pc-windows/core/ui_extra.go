@@ -22,6 +22,23 @@ func (a *App) uiPeerStyle(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": a.Cfg.SetPeerStyle(q.ID, q.Nick, q.Color)})
 }
 
+func (a *App) uiPeerLevel(w http.ResponseWriter, r *http.Request) {
+	var q struct{ ID, Level string }
+	if readJSON(r, &q) != nil {
+		writeJSON(w, 400, map[string]any{"ok": false})
+		return
+	}
+	ok := a.Cfg.SetPeerLevel(q.ID, q.Level)
+	if ok {
+		a.Sec.Add("access", a.peerLabel(q.ID)+" access set to "+q.Level)
+	}
+	writeJSON(w, 200, map[string]any{"ok": ok})
+}
+
+func (a *App) uiSecLog(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]any{"ok": true, "events": a.Sec.List()})
+}
+
 type junkFile struct {
 	Path string `json:"path"`
 	Size int64  `json:"size"`

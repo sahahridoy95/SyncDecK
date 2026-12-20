@@ -295,7 +295,7 @@ func (a *App) StartInputUDP() error {
 
 func (a *App) handleInput(pkt string, pad *padState) {
 	p := strings.Split(pkt, "|")
-	if len(p) < 4 || !a.Active() || !a.Cfg.CheckToken(p[0], p[1]) {
+	if len(p) < 4 || !a.Active() || !a.Cfg.CheckToken(p[0], p[1]) || a.Cfg.PeerLevel(p[0]) != LevelAll {
 		return
 	}
 	num := func(i int) int {

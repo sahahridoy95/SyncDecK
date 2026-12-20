@@ -31,7 +31,7 @@ func (a *App) svcPass() string {
 	pass := ""
 	_ = a.Cfg.Update(func(c *Config) {
 		if c.SvcPass == "" {
-			c.SvcPass = randHex(4)
+			c.SvcPass = randHex(8)
 		}
 		pass = c.SvcPass
 	})
