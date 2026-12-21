@@ -5,6 +5,7 @@ Newest first. Every push to `main` becomes a numbered build; the build number is
 ## Build 30
 - Sleep timer for a PC (waits while a transfer is running) and "open this link" on a PC or phone, both from the dashboard Control page.
 - One "Manage" button on the phone for name, colour, access and forgetting a device.
+- The PC app is now built with the newest Go release, which fixes dozens of known flaws in the Go standard library that the older build still had.
 - Automatic security checks on every push (known vulnerabilities, CodeQL, short fuzz tests).
 
 ## Build 28
