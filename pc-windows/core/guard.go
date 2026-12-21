@@ -147,3 +147,14 @@ func needRank(path string) int {
 	}
 	return 1
 }
+
+// loginGuard locks out an address that keeps guessing the FTP or WebDAV password.
+var loginGuard = newPairGuard()
+
+func hostOf(addr string) string {
+	h, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return addr
+	}
+	return h
+}

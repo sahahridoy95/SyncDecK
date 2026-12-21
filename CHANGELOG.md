@@ -7,7 +7,7 @@ Newest first. Every push to `main` becomes a numbered build; the build number is
 - Pairing protection: a device that asks too often or guesses the code is locked out for 10 minutes.
 - Pairing tokens in a web address work only for plain reads, never for actions.
 - Security log on the PC shows blocked pairing tries and denied requests.
-- Sharing-service passwords are longer.
+- Sharing-service passwords are longer, and an address that keeps guessing the FTP or WebDAV password is locked out for 10 minutes.
 
 ## Build 26 and later
 - Phone and TV menu is now five groups: Devices, Files, Play, Control, Settings.

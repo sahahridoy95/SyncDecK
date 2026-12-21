@@ -123,12 +123,18 @@ func (s *ftpSess) dispatch(cmd, arg string) bool {
 		s.say(331, "Password please")
 		return true
 	case "PASS":
+		ip := hostOf(s.c.RemoteAddr().String())
+		if loginGuard.Blocked(ip) {
+			s.say(530, "Too many wrong passwords. Try again later")
+			return false
+		}
 		okU := subtle.ConstantTimeCompare([]byte(s.user), []byte(s.f.user)) == 1
 		okP := subtle.ConstantTimeCompare([]byte(arg), []byte(s.f.pass)) == 1
 		if okU && okP {
 			s.authed = true
 			s.say(230, "Welcome")
 		} else {
+			loginGuard.Fail(ip)
 			time.Sleep(time.Second)
 			s.say(530, "Wrong user or password")
 		}

@@ -79,3 +79,16 @@ func TestAccessLevels(t *testing.T) {
 		t.Fatal("bad level or unknown device must be refused")
 	}
 }
+
+func TestLoginGuardLocksGuessers(t *testing.T) {
+	ip := "9.9.9.9"
+	for i := 0; i < pairMaxFails; i++ {
+		loginGuard.Fail(ip)
+	}
+	if !loginGuard.Blocked(ip) {
+		t.Fatal("repeated wrong passwords must lock the address")
+	}
+	if loginGuard.Blocked("8.8.8.8") {
+		t.Fatal("other addresses must stay free")
+	}
+}

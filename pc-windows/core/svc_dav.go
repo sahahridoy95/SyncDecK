@@ -41,9 +41,17 @@ func newDAV(v vfs, user, pass string, write func() bool) (*davServer, error) {
 func (d *davServer) stop() { d.srv.Close() }
 
 func (d *davServer) auth(w http.ResponseWriter, r *http.Request) bool {
+	ip := remoteIP(r)
+	if loginGuard.Blocked(ip) {
+		http.Error(w, "too many wrong passwords", http.StatusTooManyRequests)
+		return false
+	}
 	u, p, ok := r.BasicAuth()
 	if ok && subtle.ConstantTimeCompare([]byte(u), []byte(d.user)) == 1 && subtle.ConstantTimeCompare([]byte(p), []byte(d.pass)) == 1 {
 		return true
+	}
+	if ok {
+		loginGuard.Fail(ip)
 	}
 	w.Header().Set("WWW-Authenticate", `Basic realm="SyncDecK"`)
 	http.Error(w, "sign in", http.StatusUnauthorized)
