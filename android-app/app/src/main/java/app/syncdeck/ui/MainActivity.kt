@@ -562,17 +562,9 @@ class MainActivity : Activity() {
         v.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
         if (paired) {
             val id = dev?.id ?: engine.config.peers().values.firstOrNull { it.name == name && it.type == type }?.id
-            v.addView(kit.text("Rename", 13f, Theme.MUTED).also {
-                it.setPadding(kit.dp(10), kit.dp(10), kit.dp(10), kit.dp(10))
-                kit.clickable(it, 10) { if (id != null) renameDevice(id, shown, name) }
-            })
-            v.addView(kit.text("Access", 13f, Theme.MUTED).also {
-                it.setPadding(kit.dp(10), kit.dp(10), kit.dp(10), kit.dp(10))
-                kit.clickable(it, 10) { if (id != null) accessDialog(id, shown) }
-            })
-            v.addView(kit.text("Forget", 13f, Theme.MUTED).also {
+            v.addView(kit.text("Manage", 13f, Theme.MUTED).also {
                 it.setPadding(kit.dp(12), kit.dp(10), kit.dp(12), kit.dp(10))
-                kit.clickable(it, 10) { if (id != null) confirmForget(name, listOf(id)) }
+                kit.clickable(it, 10) { if (id != null) manageDevice(id, shown, name) }
             })
         }
         kit.clickable(v, 16) {
@@ -600,6 +592,20 @@ class MainActivity : Activity() {
                 engine.config.setColor(id, cols[(i + 1) % cols.size])
                 lastSig = ""
                 refresh()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    /** One place for everything about a paired device: name, colour, access and forgetting it. */
+    private fun manageDevice(id: String, shown: String, original: String) {
+        val items = arrayOf("Name and colour", "What it can do here", "Forget this device")
+        android.app.AlertDialog.Builder(this).setTitle(shown)
+            .setItems(items) { _, i ->
+                when (i) {
+                    0 -> renameDevice(id, shown, original)
+                    1 -> accessDialog(id, shown)
+                    else -> confirmForget(original, listOf(id))
+                }
             }
             .setNegativeButton("Cancel", null).show()
     }

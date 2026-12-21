@@ -161,6 +161,13 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 		}
 	case "power":
 		osPower(q.K)
+	case "sleeptimer":
+		out["at"] = a.SetSleepTimer(q.N, q.K)
+	case "open.url":
+		if !safeURL(q.S) || !osOpenURL(q.S) {
+			out["ok"] = false
+			out["error"] = "could not open that link"
+		}
 	case "clip.get":
 		out["text"] = osClipGet()
 	case "clip.set":

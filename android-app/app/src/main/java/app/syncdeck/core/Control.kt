@@ -140,6 +140,18 @@ object Control {
                     val inj = Inject.impl ?: return fail("This device cannot lock remotely")
                     if (!inj.lock()) return fail("Lock not supported on this Android version")
                 }
+                "open.url" -> {
+                    val u = q.optString("s")
+                    val ok = u.length in 8..2000 && (u.startsWith("http://") || u.startsWith("https://")) &&
+                        u.none { it.isWhitespace() || it.code < 32 }
+                    if (!ok) return fail("Not a web address")
+                    main.post {
+                        try {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
                 "clip.set" -> {
                     val s = q.optString("s")
                     main.post {

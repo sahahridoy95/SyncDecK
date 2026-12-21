@@ -235,6 +235,12 @@ func hidden(name string, args ...string) {
 	_ = c.Start()
 }
 
+// osOpenURL opens a web address in the default browser.
+func osOpenURL(u string) bool {
+	hidden("rundll32.exe", "url.dll,FileProtocolHandler", u)
+	return true
+}
+
 func osPower(k string) {
 	switch k {
 	case "lock":

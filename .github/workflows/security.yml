@@ -1,0 +1,58 @@
+name: Security checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: pc-windows/go.mod
+      - name: Known vulnerabilities in Go code
+        working-directory: pc-windows
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./core/
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: pc-windows/go.mod
+      - name: Short fuzz run
+        working-directory: pc-windows
+        run: |
+          go test ./core/ -run xxx -fuzz FuzzQRMatrix -fuzztime 20s
+          go test ./core/ -run xxx -fuzz FuzzSafeURL -fuzztime 10s
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        language: [go]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: pc-windows/go.mod
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+      - name: Build the core for analysis
+        working-directory: pc-windows
+        run: go build ./core/
+      - uses: github/codeql-action/analyze@v3

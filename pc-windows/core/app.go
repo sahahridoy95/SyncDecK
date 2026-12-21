@@ -47,6 +47,7 @@ type App struct {
 	Tr      *Transfers
 	Stats   *Stats
 	Sec     *SecLog
+	sleep   sleepTimer
 	guard   *pairGuard
 
 	inputConn net.PacketConn

@@ -18,6 +18,7 @@ func osVolume(d int)                           {}
 func osBrightnessGet() (int, bool)             { return 0, false }
 func osBrightnessSet(n int) bool               { return false }
 func osPower(k string)                         {}
+func osOpenURL(u string) bool                  { return false }
 func osClipGet() string                        { return clipboard }
 func osClipSet(s string)                       { clipboard = s }
 func osApps() []AppEntry                       { return []AppEntry{} }
