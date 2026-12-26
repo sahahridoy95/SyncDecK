@@ -142,7 +142,14 @@ func (a *App) applyUpdate(info latestInfo) error {
 	if resp.StatusCode != 200 {
 		return errors.New("download failed")
 	}
-	path := filepath.Join(os.TempDir(), "SyncDecK-Setup.exe")
+	if info.Sum == "" {
+		return errors.New("this release has no checksum, not installing")
+	}
+	dir, err := os.MkdirTemp("", "syncdeck-update-")
+	if err != nil {
+		return errors.New("cannot save the update")
+	}
+	path := filepath.Join(dir, "SyncDecK-Setup.exe")
 	f, err := os.Create(path)
 	if err != nil {
 		return errors.New("cannot save the update")
@@ -155,7 +162,7 @@ func (a *App) applyUpdate(info latestInfo) error {
 	if err != nil || n < 1_000_000 {
 		return errors.New("download incomplete")
 	}
-	if info.Sum != "" && hex.EncodeToString(h.Sum(nil)) != info.Sum {
+	if hex.EncodeToString(h.Sum(nil)) != info.Sum {
 		os.Remove(path)
 		return errors.New("the download did not match, try again")
 	}

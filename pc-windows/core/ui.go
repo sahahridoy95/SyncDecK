@@ -14,13 +14,19 @@ import (
 //go:embed ui.html
 var uiHTML string
 
+// localHost rejects other host names that point at 127.0.0.1 (DNS rebinding by a web page).
+func localHost(host string) bool {
+	h := hostOf(host)
+	return h == "127.0.0.1" || h == "localhost" || h == "::1"
+}
+
 // local restricts /ui/* to this PC (browser on 127.0.0.1) and requires the per-run token,
 // so other devices or web pages cannot control the dashboard.
 func (a *App) local(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)
 		ip := net.ParseIP(host)
-		if ip == nil || !ip.IsLoopback() || r.Header.Get("X-UI-Token") != a.uiToken {
+		if ip == nil || !ip.IsLoopback() || !localHost(r.Host) || r.Header.Get("X-UI-Token") != a.uiToken {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
@@ -30,7 +36,7 @@ func (a *App) local(h http.HandlerFunc) http.HandlerFunc {
 
 func (a *App) index(w http.ResponseWriter, r *http.Request) {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if ip := net.ParseIP(host); r.URL.Path != "/" || ip == nil || !ip.IsLoopback() {
+	if ip := net.ParseIP(host); r.URL.Path != "/" || ip == nil || !ip.IsLoopback() || !localHost(r.Host) {
 		http.NotFound(w, r)
 		return
 	}

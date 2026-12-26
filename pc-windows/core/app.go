@@ -87,7 +87,7 @@ func (a *App) Start() error {
 	if err != nil {
 		return err
 	}
-	a.srv = &http.Server{Handler: a.Handler()}
+	a.srv = &http.Server{Handler: a.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go a.srv.Serve(ln)
 	a.watchPairs()
 	_ = a.StartInputUDP() // trackpad / game pad; the app still works if the port is busy

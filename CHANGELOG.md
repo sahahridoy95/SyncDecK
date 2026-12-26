@@ -2,6 +2,12 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 32
+- Security: the PC dashboard refuses other host names (stops a web page from reaching it by DNS rebinding).
+- Security: an update without a matching checksum is never installed, and it downloads into a private folder.
+- Slow-connection limits on the built-in servers.
+- "Open link" and "Sleep timer" on the phone's device screen.
+
 ## Build 30
 - Sleep timer for a PC (waits while a transfer is running) and "open this link" on a PC or phone, both from the dashboard Control page.
 - One "Manage" button on the phone for name, colour, access and forgetting a device.

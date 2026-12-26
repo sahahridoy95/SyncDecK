@@ -33,7 +33,7 @@ func newDAV(v vfs, user, pass string, write func() bool) (*davServer, error) {
 		return nil, err
 	}
 	d := &davServer{v: v, user: user, pass: pass, write: write}
-	d.srv = &http.Server{Handler: http.HandlerFunc(d.serve)}
+	d.srv = &http.Server{Handler: http.HandlerFunc(d.serve), ReadHeaderTimeout: 10 * time.Second}
 	go d.srv.Serve(ln)
 	return d, nil
 }

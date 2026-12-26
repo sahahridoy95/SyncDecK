@@ -76,6 +76,8 @@ class DeviceActivity : Activity() {
             }
             add("remote", "Remote") { startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", devId)) }
             add("gear", "Test controls") { testControls() }
+            if (devType == "pc" || devType == "phone") add("swap", "Open link") { askLink() }
+            if (devType == "pc") add("power", "Sleep timer") { askSleep() }
             add("screen", "Watch screen") { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", devId)) }
             val canGame = caps?.optBoolean("canGame", false) ?: false
             val hasPad = !Kit.isTv && devType == "pc"
@@ -133,6 +135,25 @@ class DeviceActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun askLink() {
+        val et = android.widget.EditText(this).apply { hint = "https://..." }
+        android.app.AlertDialog.Builder(this).setTitle("Open a link on $devName").setView(et)
+            .setPositiveButton("Open") { _, _ ->
+                val u = et.text.toString().trim()
+                if (u.startsWith("http://") || u.startsWith("https://")) send(JSONObject().put("a", "open.url").put("s", u))
+                else android.widget.Toast.makeText(this, "Use a web address that starts with https://", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun askSleep() {
+        val mins = intArrayOf(15, 30, 60, 0)
+        val names = arrayOf("15 minutes", "30 minutes", "1 hour", "Cancel the timer")
+        android.app.AlertDialog.Builder(this).setTitle("Sleep $devName after")
+            .setItems(names) { _, i -> send(JSONObject().put("a", "sleeptimer").put("n", mins[i]).put("k", "sleep")) }
+            .show()
     }
 
     private fun send(b: JSONObject) {

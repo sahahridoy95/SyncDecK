@@ -54,7 +54,7 @@ func newDLNA(v vfs, name, id string) (*dlnaServer, error) {
 	mux.HandleFunc("/cds/event", d.event)
 	mux.HandleFunc("/cm/event", d.event)
 	mux.HandleFunc("/m/", d.media)
-	d.srv = &http.Server{Handler: mux}
+	d.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	go d.srv.Serve(ln)
 	go d.ssdpLoop()
 	return d, nil
