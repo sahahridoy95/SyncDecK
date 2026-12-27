@@ -32,6 +32,7 @@ import org.json.JSONObject
  *  Settings  - look, power, speed, permissions, about
  */
 class MainActivity : Activity() {
+    private var statNums: List<android.widget.TextView> = emptyList()
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var engine: Engine
     private lateinit var kit: Kit
@@ -290,6 +291,24 @@ class MainActivity : Activity() {
         hero.addView(heroTitle!!)
         hero.addView(heroSub!!, kit.lp(top = 2))
         root.addView(hero, kit.lp(top = 16))
+        val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val mood = android.graphics.Color.parseColor(if (hr < 5) "#6366F1" else if (hr < 12) "#FFB000" else if (hr < 17) "#22D3EE" else if (hr < 21) "#FF6A00" else "#6366F1")
+        root.addView(View(this).apply { background = kit.shape(mood, mood, 0, 3) }, LinearLayout.LayoutParams(-1, kit.dp(5)).apply { topMargin = kit.dp(6) })
+        val stats = LinearLayout(this)
+        statNums = listOf("Online", "Linked", "Offline", "Moving").map { label ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(0, kit.dp(10), 0, kit.dp(10))
+                background = kit.shape(Theme.CARD, Theme.LINE, 1, 16)
+            }
+            val num = kit.text("0", 24f, Theme.TEXT, true).apply { gravity = Gravity.CENTER }
+            card.addView(num)
+            card.addView(kit.text(label, 11f, Theme.MUTED).apply { gravity = Gravity.CENTER })
+            stats.addView(card, kit.weight(3, 3))
+            num
+        }
+        root.addView(stats, kit.lp(top = 12))
         root.addView(quickRow(), kit.lp(top = 12))
         if (app.syncdeck.core.Diag.safeMode(this)) {
             val sc = kit.card()
@@ -354,19 +373,12 @@ class MainActivity : Activity() {
     /** Round icon buttons for things that act on every connected device at once. */
     private fun quickRow(): View {
         val row = LinearLayout(this)
-        fun tile(icon: String, label: String, onClick: () -> Unit): View {
-            val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, kit.dp(12), 0, kit.dp(10)) }
-            c.addView(kit.icon(icon, 26))
-            c.addView(kit.text(label, 12f, Theme.TEXT, true).apply { gravity = Gravity.CENTER }, kit.lp(top = 4))
-            kit.clickable(c, 16, false, onClick)
-            return c
-        }
         if (!Kit.isTv) {
-            val t = tile("screen", "Share screen") { toggleShare() }
+            val t = kit.tile("screen", "Share screen") { toggleShare() }
             row.addView(t, kit.weight(4, 4))
         }
-        row.addView(tile("play", "Pause all") { everyone(JSONObject().put("a", "media").put("k", "playpause")) }, kit.weight(4, 4))
-        row.addView(tile("volume", "Mute all") { everyone(JSONObject().put("a", "vol").put("d", 0)) }, kit.weight(4, 4))
+        row.addView(kit.tile("play", "Pause all") { everyone(JSONObject().put("a", "media").put("k", "playpause")) }, kit.weight(4, 4))
+        row.addView(kit.tile("volume", "Mute all") { everyone(JSONObject().put("a", "vol").put("d", 0)) }, kit.weight(4, 4))
         return row
     }
 
@@ -419,6 +431,12 @@ class MainActivity : Activity() {
         val conn = online.count { engine.config.isPaired(it.id) }
         heroTitle?.text = if (online.isEmpty()) "Looking for devices" else "${online.size} device(s) here"
         heroSub?.text = if (online.isEmpty()) "Open SyncDecK on another device on this Wi-Fi" else "$conn connected, ${online.size - conn} new"
+        statNums.takeIf { it.size == 4 }?.let { n ->
+            n[0].text = online.size.toString()
+            n[1].text = conn.toString()
+            n[2].text = offline.size.toString()
+            n[3].text = engine.transfers.toList().count { it.live() }.toString()
+        }
         val sig = tab.toString() + online.joinToString { it.id + engine.config.isPaired(it.id) } + "|" + offline.joinToString { it.id }
         if (sig == lastSig) return
         lastSig = sig

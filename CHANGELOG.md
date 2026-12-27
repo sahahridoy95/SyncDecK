@@ -2,6 +2,10 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 40
+- Phone and TV home show the same big numbers and time-of-day colour as the PC.
+- Remote: picture buttons for play, volume and power; mouse-shaped touchpad buttons.
+
 ## Build 39
 - New look: icons in the menu, cards that lift and move, press feedback on phone and TV, greeting colour by time of day.
 - Channels: play M3U TV and radio lists from a shared folder.

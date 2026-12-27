@@ -139,11 +139,12 @@ class RemoteActivity : Activity() {
     private fun touchpad(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(Pad(), LinearLayout.LayoutParams(-1, 0, 1f))
-        col.addView(row(
-            kit.button("Left click") { send(act("click", "k" to "l")) },
-            kit.button("Right click") { send(act("click", "k" to "r")) },
-            kit.button("Keyboard") { typeDialog() }
-        ), kit.lp(top = 8))
+        // shaped like a mouse: two wide buttons, the keyboard between them
+        val keys = LinearLayout(this)
+        keys.addView(kit.tile("mouse", "Left") { send(act("click", "k" to "l")) }, LinearLayout.LayoutParams(0, -2, 2f).apply { marginEnd = kit.dp(4) })
+        keys.addView(kit.tile("keys", "Type") { typeDialog() }, LinearLayout.LayoutParams(0, -2, 1f))
+        keys.addView(kit.tile("mouse", "Right") { send(act("click", "k" to "r")) }, LinearLayout.LayoutParams(0, -2, 2f).apply { marginStart = kit.dp(4) })
+        col.addView(keys, kit.lp(top = 8))
         return col
     }
 
@@ -195,9 +196,9 @@ class RemoteActivity : Activity() {
     private fun media(): View {
         val (sv, c) = page()
         c.addView(kit.section("Playback"), kit.lp(bottom = 6))
-        c.addView(row(kit.button("Previous") { send(act("media", "k" to "prev")) },
-            kit.button("Play / Pause", true) { send(act("media", "k" to "playpause")) },
-            kit.button("Next") { send(act("media", "k" to "next")) }))
+        c.addView(row(kit.tile("\u23EE", "Previous") { send(act("media", "k" to "prev")) },
+            kit.tile("\u23EF", "Play") { send(act("media", "k" to "playpause")) },
+            kit.tile("\u23ED", "Next") { send(act("media", "k" to "next")) }))
         c.addView(kit.section("Volume"), kit.lp(top = 18, bottom = 6))
         val step = if (isPc) 2 else 1
         val bar = android.widget.SeekBar(this).apply {
@@ -210,8 +211,8 @@ class RemoteActivity : Activity() {
         }
         c.addView(bar, kit.lp(bottom = 6))
         send(act("state")) { r -> if (r.has("volume")) bar.progress = r.optInt("volume") }
-        c.addView(row(kit.button("Volume -") { send(act("vol", "d" to -step)) }, kit.button("Mute") { send(act("vol", "d" to 0)) },
-            kit.button("Volume +") { send(act("vol", "d" to step)) }))
+        c.addView(row(kit.tile("\u2212", "Quieter") { send(act("vol", "d" to -step)) }, kit.tile("volume", "Mute") { send(act("vol", "d" to 0)) },
+            kit.tile("+", "Louder") { send(act("vol", "d" to step)) }))
         if (devType != "tv") {
             c.addView(kit.section("Brightness"), kit.lp(top = 18, bottom = 6))
             c.addView(row(kit.button("Dimmer") { send(act("bright", "d" to -10)) }, kit.button("Brighter") { send(act("bright", "d" to 10)) }))
@@ -266,8 +267,8 @@ class RemoteActivity : Activity() {
     private fun power(): View {
         val (sv, c) = page()
         c.addView(kit.section("Power"), kit.lp(bottom = 6))
-        c.addView(row(kit.button("Lock") { send(act("power", "k" to "lock")) }, kit.button("Sleep") { send(act("power", "k" to "sleep")) },
-            kit.button("Screen off") { send(act("power", "k" to "screenoff")) }))
+        c.addView(row(kit.tile("check", "Lock") { send(act("power", "k" to "lock")) }, kit.tile("power", "Sleep") { send(act("power", "k" to "sleep")) },
+            kit.tile("screen", "Screen off") { send(act("power", "k" to "screenoff")) }))
         if (!isPc) {
             c.addView(kit.button("Ring", true) { send(act("ring")) }, kit.lp(top = 12))
         }

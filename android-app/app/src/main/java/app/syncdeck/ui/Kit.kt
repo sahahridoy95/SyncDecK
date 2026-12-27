@@ -195,6 +195,21 @@ class Kit(val ctx: Context, val scale: Float) {
     }
 
     /** Standard page: a scrolling column with a title. */
+    /** A card with a big picture (an icon name or a symbol) over a short label. Used on every screen. */
+    fun tile(icon: String, label: String, onClick: () -> Unit): LinearLayout {
+        val c = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(4), dp(14), dp(4), dp(12))
+        }
+        if (icon.all { it.code < 128 }) c.addView(this.icon(icon, 26))
+        else c.addView(text(icon, 24f, Theme.ACCENT, true).apply { gravity = android.view.Gravity.CENTER })
+        c.addView(text(label, 12f, Theme.TEXT, true).apply { gravity = android.view.Gravity.CENTER }, lp(top = 4))
+        clickable(c, 18, false, onClick)
+        if (android.os.Build.VERSION.SDK_INT >= 21) c.elevation = dp(4).toFloat()
+        return c
+    }
+
     fun page(title: String, sub: String = ""): Pair<ScrollView, LinearLayout> {
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
