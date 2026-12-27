@@ -152,6 +152,12 @@ object Control {
                         }
                     }
                 }
+                "notify" -> {
+                    val s = q.optString("s").take(320)
+                    if (s.isNotBlank()) main.post {
+                        try { android.widget.Toast.makeText(ctx, s, android.widget.Toast.LENGTH_LONG).show() } catch (_: Exception) {}
+                    }
+                }
                 "clip.set" -> {
                     val s = q.optString("s")
                     main.post {

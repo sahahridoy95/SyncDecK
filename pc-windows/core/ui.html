@@ -104,6 +104,9 @@ function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt
 function btn(t,fn,c){const b=el("button",c||"",t);b.onclick=fn;return b}
 function applyTheme(){if(!S)return;const m=S.settings.mode;const dark=m=="dark"||(m=="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.mode=dark?"dark":"light";document.documentElement.dataset.accent=S.settings.accent;document.documentElement.dataset.pack=getPack()}
 function getPack(){let p="";try{p=localStorage.getItem("pack")||""}catch(e){p=window.pk||""}if(!p){const d=new Date(),k=(d.getMonth()+1)+"-"+d.getDate();if(["2-21","3-26","4-14","12-16"].includes(k))return"festival"}return p==="none"?"":p}
+function setText(z){window.tz=z;try{localStorage.setItem("textsize",z)}catch(e){}applyText();render()}
+function getText(){try{return localStorage.getItem("textsize")||"1"}catch(e){return window.tz||"1"}}
+function applyText(){document.body.style.zoom=getText()}
 function setPack(p){window.pk=p;try{localStorage.setItem("pack",p)}catch(e){}applyTheme();render()}
 function go(k){page=k;lastKey="";buildNav();render()}
 function buildNav(){const n=$("nav");n.innerHTML="";pages.forEach(([k,t])=>{const a=el("a",k==page?"on":"",t);a.onclick=()=>go(k);n.appendChild(a)})}
@@ -255,6 +258,7 @@ function toggle(on,fn){const s=el("div","sw"+(on?" on":""));s.appendChild(el("i"
 function renderSettings(){if(!secEv.length&&!window.secLoaded){window.secLoaded=1;loadSec().then(()=>{if(page=="settings")render()})}const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Settings"));const st=S.settings;
 let c=el("div","card");c.appendChild(el("h2","","Look"));let r=el("div","lg");
 [["auto","Auto"],["dark","Dark"],["light","Light"]].forEach(([k,t])=>{const x=el("div","chip"+(st.mode==k?" on":""),t);x.onclick=async()=>{await api("/ui/settings",{mode:k});st.mode=k;applyTheme();render()};r.appendChild(x)});c.appendChild(r);
+r=el("div","lg");r.style.marginTop="12px";r.appendChild(el("span","lbl","Text size"));[["1","Normal"],["1.2","Large"]].forEach(([k,t])=>{const x=el("div","chip"+(getText()==k?" on":""),t);x.onclick=()=>setText(k);r.appendChild(x)});c.appendChild(r);
 r=el("div","lg");r.style.marginTop="12px";r.appendChild(el("span","lbl","Colour"));
 const pr=el("div","lg");pr.style.marginTop="10px";[["none","Classic"],["amoled","AMOLED"],["paper","Paper"],["sunset","Sunset"],["neon","Neon"],["festival","Festival"]].forEach(([k,t])=>{const x=el("div","chip"+((getPack()||"none")==k?" on":""),t);x.onclick=()=>setPack(k);pr.appendChild(x)});c.appendChild(pr);
 [["cyan","#22D3EE"],["green","#22C55E"],["violet","#8B5CF6"],["orange","#F59E0B"],["blue","#3B82F6"]].forEach(([k,col])=>{const x=el("div","sw-c"+(st.accent==k?" on":""));x.style.background=col;x.onclick=async()=>{await api("/ui/settings",{accent:k});st.accent=k;applyTheme();render()};r.appendChild(x)});c.appendChild(r);p.appendChild(c);
@@ -302,17 +306,19 @@ function render(){if(!S)return;({home:renderHome,control:renderControl,play:rend
 async function tick(){if(busy)return;busy=true;try{const r=await api("/ui/state");if(!r.ok)return;S=r.j;applyTheme();
 $("me").textContent=S.self.name;$("stDot").className="dotl"+(S.settings.active?"":" off");$("stTxt").textContent=S.settings.active?"On":"Off";
 $("banner").style.display=S.pending?"block":"none";if(S.pending)$("code").textContent=S.pending.code.replace(/(\d{3})(\d{3})/,"$1 $2");
+noticeNew();
 // Redraw only pages that show live data, so inputs are not reset while you use them.
 const key=page+"|"+(page=="home"?JSON.stringify([S.online,S.offline,S.transfers,S.shares,q?"":Math.floor(Date.now()/5000)]):(page=="control")?paired().map(d=>d.id).join():"");
 if(key!=lastKey){lastKey=key;render()}}finally{busy=false}}
+function noticeNew(){let k;try{k=JSON.parse(localStorage.getItem("seen")||"null")}catch(e){k=window.seen||null}const have=new Set(paired().map(d=>d.id));const fresh=(S.online||[]).filter(d=>!have.has(d.id)&&!(k||[]).includes(d.id));if(!fresh.length&&k)return;const all=(k||[]).concat(fresh.map(d=>d.id)).slice(-200);window.seen=all;try{localStorage.setItem("seen",JSON.stringify(all))}catch(e){}if(k&&fresh.length){const t=el("div","card","New device on your Wi-Fi: "+fresh.map(d=>d.name).join(", "));t.style.cssText="position:fixed;right:16px;bottom:16px;z-index:50;max-width:320px";t.onclick=()=>t.remove();document.body.appendChild(t);setTimeout(()=>t.remove(),12000)}}
 const mb=b=>b>=1073741824?(b/1073741824).toFixed(2)+" GB":(b/1048576).toFixed(1)+" MB";
 async function statement(){const r=await api("/ui/statement");const days=(r.j&&r.j.days)||{};const x=$("stm");x.innerHTML="";const month=new Date().toLocaleDateString("en-CA").slice(0,7);const keys=Object.keys(days).filter(k=>k.startsWith(month)).sort();let i=0,o=0,f=0;
 x.appendChild(el("h1","","SyncDecK statement "+month));const t=el("table");const row=(v,th)=>{const tr=el("tr");v.forEach(c=>tr.appendChild(el(th?"th":"td","",c)));t.appendChild(tr)};row(["Date","Received","Sent","Files"],1);keys.forEach(k=>{const d=days[k];i+=d.in;o+=d.out;f+=d.files;row([k,mb(d.in),mb(d.out),String(d.files)])});row(["Total",mb(i),mb(o),String(f)],1);
 x.appendChild(el("h2","",mb(i+o)+" moved this month"));x.appendChild(t);x.appendChild(btn("Print or save as PDF",()=>window.print()));x.appendChild(btn("Close",()=>{x.style.display="none"},"ghost"));x.style.display="block"}
-const KINDS=[["note","Notice"],["todo","To-do"],["shop","Shopping"],["event","Calendar"],["remind","Reminder"]];
+const KINDS=[["note","Notice"],["event","Calendar"],["remind","Reminder"]];
 let bItems=[],bKind="note",bText="",bAt="",bAsk=0,bMsg="",bkState={},bSeen=new Set();
 async function boardOp(o){const r=await api("/ui/board",o);if(r.ok){bItems=r.j.items||[]}else bMsg=(r.j&&r.j.error)||"Could not save";render()}
-async function loadBoard(){const r=await api("/ui/board");if(r.ok)bItems=r.j.items||[];const k=await api("/ui/backup");if(k.ok)bkState=k.j.state||{}}
+async function loadBoard(){await loadSec();const r=await api("/ui/board");if(r.ok)bItems=r.j.items||[];const k=await api("/ui/backup");if(k.ok)bkState=k.j.state||{}}
 const when=t=>new Date(t*1000).toLocaleString([], {day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
 function renderBoard(){if(!bAsk){bAsk=1;loadBoard().then(()=>{if(page=="board")render()})}const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Home board"));
 let c=el("div","card");let r=el("div","lg");KINDS.forEach(([k,t])=>{const x=el("div","chip"+(bKind==k?" on":""),t);x.onclick=()=>{bKind=k;render()};r.appendChild(x)});c.appendChild(r);
@@ -324,7 +330,10 @@ const now=Date.now()/1000;KINDS.forEach(([k,t])=>{const l=bItems.filter(x=>x.kin
 if(!bItems.length)p.appendChild(el("div","empty","Nothing on the board yet. Paired phones and TVs see the same list."));
 c=el("div","card");c.appendChild(el("h2","","Daily backup"));c.appendChild(el("div","empty",bkState.dir?bkState.dir+(bkState.last?"  •  last: "+when(bkState.last):"  •  not backed up yet"):"Pick a folder. A new copy is made every day in Downloads\\SyncDecK\\Backups and the newest 5 are kept."));if(bkState.err)c.appendChild(el("div","empty",bkState.err));
 r=el("div","lg");const bk=async op=>{const x=await api("/ui/backup",{op:op});if(x.ok)bkState=x.j.state||{};else bkState.err=(x.j&&x.j.error)||"Failed";render()};r.appendChild(btn("Choose folder",()=>bk("pick")));if(bkState.dir){r.appendChild(btn("Back up now",()=>bk("now"),"ghost"));r.appendChild(btn("Stop backing up",()=>bk("stop"),"ghost"))}c.appendChild(r);p.appendChild(c);
-c=el("div","card");c.appendChild(el("h2","","Download a link on this PC"));r=el("div","lg");const u=el("input");u.type="text";u.className="srch";u.placeholder="https://...";const o=el("div","empty");const g=btn("Download",async()=>{g.disabled=true;o.textContent="Downloading...";const x=await api("/ui/linkget",{url:u.value});o.textContent=x.ok?"Saved: "+x.j.name:((x.j&&x.j.error)||"Failed");g.disabled=false});r.appendChild(u);r.appendChild(g);c.appendChild(r);c.appendChild(o);p.appendChild(c)}
+c=el("div","card");c.appendChild(el("h2","","Download a link on this PC"));r=el("div","lg");const u=el("input");u.type="text";u.className="srch";u.placeholder="https://...";const o=el("div","empty");const g=btn("Download",async()=>{g.disabled=true;o.textContent="Downloading...";const x=await api("/ui/linkget",{url:u.value});o.textContent=x.ok?"Saved: "+x.j.name:((x.j&&x.j.error)||"Failed");g.disabled=false});r.appendChild(u);r.appendChild(g);c.appendChild(r);c.appendChild(o);p.appendChild(c);
+c=el("div","card");c.appendChild(el("h2","","Make a video smaller"));const vo=el("div","empty","Picks a video and saves a smaller 720p-wide copy in Downloads\\SyncDecK. The original stays.");const vb=btn("Choose video",async()=>{vb.disabled=true;vo.textContent="Working. This can take a while...";const x=await api("/ui/compress",{});vo.textContent=!x.ok?((x.j&&x.j.error)||"Failed"):x.j.cancelled?"Cancelled":"Saved "+x.j.name+"  ("+mb(x.j.before)+" to "+mb(x.j.after)+")";vb.disabled=false});c.appendChild(vo);c.appendChild(vb);p.appendChild(c);
+c=el("div","card");c.appendChild(el("h2","","Activity timeline"));if(!secEv.length)c.appendChild(el("div","empty","Nothing yet."));secEv.slice(0,30).forEach(e=>{const r=el("div","");r.appendChild(el("span","tag",new Date(e.at*1000).toLocaleString()+"  "));r.appendChild(document.createTextNode(e.note));c.appendChild(r)});c.appendChild(btn("Save as CSV",exportCsv,"ghost sm"));p.appendChild(c)}
+function exportCsv(){const cell=s=>'"'+String(s).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';const rows=[["Time","Type","What"]].concat(secEv.map(e=>[new Date(e.at*1000).toISOString(),e.kind,e.note]));const a=el("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv"}));a.download="syncdeck-activity.csv";a.click()}
 async function remindCheck(){const r=await api("/ui/board");if(!r.ok)return;const now=Date.now()/1000;for(const x of r.j.items||[])if(x.kind=="remind"&&!x.done&&x.at<=now&&!bSeen.has(x.id)){bSeen.add(x.id);if(!confirm("Reminder: "+x.text+"\n\nPress OK to mark it done."))continue;await api("/ui/board",{op:"toggle",id:x.id})}}
 setInterval(remindCheck,30000);
 function commands(){const l=pages.map(([k,t])=>["Go to "+t,()=>go(k)]);l.push(["Monthly statement",statement],["Run health check",()=>{go("home");runHealth()}]);
@@ -337,5 +346,5 @@ function palOpen(){$("pal").style.display="flex";$("palq").value="";palSel=0;pal
 addEventListener("keydown",e=>{const open=$("pal").style.display=="flex";if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=="k"){e.preventDefault();open?$("pal").style.display="none":palOpen();return}if(!open)return;if(e.key=="Escape")$("pal").style.display="none";else if(e.key=="ArrowDown"){e.preventDefault();palSel=(palSel+1)%Math.max(1,palList.length);palDraw()}else if(e.key=="ArrowUp"){e.preventDefault();palSel=(palSel+palList.length-1)%Math.max(1,palList.length);palDraw()}else if(e.key=="Enter")palRun(palSel)});
 $("palq").oninput=()=>{palSel=0;palDraw()};$("pal").onclick=e=>{if(e.target.id=="pal")$("pal").style.display="none"};
 const sb=btn("Search  Ctrl+K",palOpen,"ghost sm");document.querySelector("aside").insertBefore(sb,$("nav"));
-buildNav();setInterval(tick,1000);tick();
+applyText();buildNav();setInterval(tick,1000);tick();
 </script></body></html>

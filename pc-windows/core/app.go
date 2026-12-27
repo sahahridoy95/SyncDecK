@@ -100,6 +100,7 @@ func (a *App) Start() error {
 	a.watchPairs()
 	a.quit = make(chan struct{})
 	go a.watchBackup(a.quit)
+	go a.watchReminders(a.quit)
 	_ = a.StartInputUDP() // trackpad / game pad; the app still works if the port is busy
 	if err := a.Disc.Start(); err != nil {
 		ln.Close()
@@ -142,6 +143,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/board", a.authed(a.apiBoard))
 	mux.HandleFunc("/ui/board", a.local(a.uiBoard))
 	mux.HandleFunc("/ui/backup", a.local(a.uiBackup))
+	mux.HandleFunc("/ui/compress", a.local(a.uiCompress))
 	mux.HandleFunc("/ui/linkget", a.local(a.uiLinkGet))
 	mux.HandleFunc("/s/", a.linkGet)
 	mux.HandleFunc("/drop/", a.linkDrop)

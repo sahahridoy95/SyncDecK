@@ -10,14 +10,14 @@ import (
 	"time"
 )
 
-// The home board: notes, to-dos, shopping, family calendar and reminders, kept on this PC
+// The home board: notices, family calendar and reminders, kept on this PC
 // and shown on every paired device.
 
 const boardMax = 300
 
 type BoardItem struct {
 	ID   string `json:"id"`
-	Kind string `json:"kind"` // note | todo | shop | event | remind
+	Kind string `json:"kind"` // note | event | remind
 	Text string `json:"text"`
 	At   int64  `json:"at,omitempty"` // unix seconds, for events and reminders
 	Done bool   `json:"done"`
@@ -77,7 +77,7 @@ func (b *Board) Apply(o boardOp, by string) bool {
 	switch o.Op {
 	case "add":
 		switch o.Kind {
-		case "note", "todo", "shop", "event", "remind":
+		case "note", "event", "remind":
 		default:
 			return false
 		}

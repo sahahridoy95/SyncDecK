@@ -2,6 +2,12 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 35
+- Reminders now pop up on connected phones and TVs when they are due.
+- Make a video smaller on the PC.
+- PC: activity timeline with CSV export, new-device notice, large text choice.
+- Removed the shared to-do and shopping lists from the board.
+
 ## Build 34
 - Home board: notices, to-dos, shopping list, family calendar and reminders, shared by the PC, phones and TVs.
 - Daily folder backup on the PC that keeps the newest 5 copies.

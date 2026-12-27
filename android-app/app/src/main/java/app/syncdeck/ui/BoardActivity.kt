@@ -15,13 +15,13 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/** The family board kept on the PC: notices, to-dos, shopping, calendar and reminders. */
+/** The family board kept on the PC: notices, calendar and reminders. */
 class BoardActivity : Activity() {
     private lateinit var kit: Kit
     private lateinit var engine: Engine
     private lateinit var list: LinearLayout
     private var devId = ""
-    private val kinds = listOf("note" to "Notice", "todo" to "To-do", "shop" to "Shopping", "event" to "Calendar", "remind" to "Reminder")
+    private val kinds = listOf("note" to "Notice", "event" to "Calendar", "remind" to "Reminder")
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
