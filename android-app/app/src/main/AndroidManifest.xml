@@ -45,6 +45,7 @@
         <activity android:name=".ui.SettingsActivity" android:exported="false" />
         <activity android:name=".ui.RemoteActivity" android:exported="false" />
         <activity android:name=".ui.DeviceActivity" android:exported="false" />
+        <activity android:name=".ui.CanvasActivity" android:exported="false" />
         <activity android:name=".ui.BoardActivity" android:exported="false" />
         <activity android:name=".ui.GamesActivity" android:exported="false" />
         <activity android:name=".ui.ScreenViewActivity" android:exported="false"

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -52,6 +53,7 @@ type App struct {
 	Board    *Board
 	backup   backupBox
 	routines routineBox
+	canvas   canvasBox
 	quit     chan struct{}
 
 	inputConn net.PacketConn
@@ -101,6 +103,7 @@ func (a *App) Start() error {
 	a.srv = &http.Server{Handler: a.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go a.srv.Serve(ln)
 	a.watchPairs()
+	_ = os.RemoveAll(dropDir()) // files left from the last run
 	a.quit = make(chan struct{})
 	go a.watchBackup(a.quit)
 	go a.watchReminders(a.quit)
@@ -151,6 +154,9 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/routines", a.authed(a.apiRoutines))
 	mux.HandleFunc("/ui/library", a.local(a.uiLibrary))
 	mux.HandleFunc("/ui/media", a.localQuery(a.uiMedia))
+	mux.HandleFunc("/ui/canvas", a.local(a.uiCanvas))
+	mux.HandleFunc("/api/canvas", a.authed(a.apiCanvas))
+	mux.HandleFunc("/ui/drop", a.local(a.uiDrop))
 	mux.HandleFunc("/ui/compress", a.local(a.uiCompress))
 	mux.HandleFunc("/ui/linkget", a.local(a.uiLinkGet))
 	mux.HandleFunc("/s/", a.linkGet)

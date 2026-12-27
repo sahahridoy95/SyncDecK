@@ -2,6 +2,12 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 37
+- Draw together: draw on the phone, see it on the PC and TV; save as a picture.
+- Drag a file onto the PC window to send it to a device.
+- The PC is told when a phone is fully charged or low.
+- Monthly statement shows busiest day and active days.
+
 ## Build 36
 - Routines: one button or automatic actions (time of day, device comes home, low disk space). Phones and TVs can press them.
 - Library on the PC: video wall of your files, photos by month, music player, resumes where you stopped.
