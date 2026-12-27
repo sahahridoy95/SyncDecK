@@ -39,7 +39,7 @@ func TestRoutineRules(t *testing.T) {
 
 func TestLibraryScan(t *testing.T) {
 	d := t.TempDir()
-	for _, n := range []string{"a.mp4", "b.JPG", "c.txt"} {
+	for _, n := range []string{"a.mp4", "b.JPG", "c.bin"} {
 		os.WriteFile(filepath.Join(d, n), []byte("x"), 0o644)
 	}
 	if got := scanLibrary([]string{d}); len(got) != 2 {

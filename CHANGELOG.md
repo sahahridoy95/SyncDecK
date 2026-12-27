@@ -2,6 +2,10 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 45
+- PC Library: read PDF and text files, make a PDF from photos, lyrics that follow the song (.lrc).
+- PC: your own colour, device pictures, demo mode.
+
 ## Build 44
 - PC Library: photo clean-up. Keep or set aside; set-aside photos move to a hidden folder, nothing is deleted.
 

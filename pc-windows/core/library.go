@@ -28,6 +28,7 @@ var mediaKinds = map[string]string{
 	".mp4": "video", ".mkv": "video", ".webm": "video", ".mov": "video", ".avi": "video", ".m4v": "video",
 	".jpg": "photo", ".jpeg": "photo", ".png": "photo", ".gif": "photo", ".webp": "photo",
 	".mp3": "music", ".m4a": "music", ".flac": "music", ".wav": "music", ".ogg": "music", ".opus": "music",
+	".pdf": "doc", ".txt": "doc", ".lrc": "lyrics",
 }
 
 const libraryMax = 3000
