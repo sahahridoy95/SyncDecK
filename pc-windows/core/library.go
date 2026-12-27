@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // The media library: one walk over the shared folders feeds the film wall,
@@ -130,6 +131,33 @@ func (a *App) uiChannels(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeJSON(w, 200, map[string]any{"ok": true, "items": items})
+}
+
+// uiPhotoAway sets a photo aside in a hidden folder next to it. Nothing is deleted.
+func (a *App) uiPhotoAway(w http.ResponseWriter, r *http.Request) {
+	var q struct{ Share, Path string }
+	if r.Method != http.MethodPost || readJSON(r, &q) != nil {
+		writeJSON(w, 400, map[string]any{"ok": false})
+		return
+	}
+	full, err := a.Cfg.resolve(q.Share, q.Path)
+	if fi, e := os.Lstat(full); err != nil || e != nil || !fi.Mode().IsRegular() || mediaKinds[strings.ToLower(filepath.Ext(full))] != "photo" {
+		writeJSON(w, 404, map[string]any{"ok": false, "error": "photo not found"})
+		return
+	}
+	dir := filepath.Join(filepath.Dir(full), ".syncdeck-removed")
+	to := filepath.Join(dir, filepath.Base(full))
+	if _, e := os.Lstat(to); e == nil {
+		to = filepath.Join(dir, strconv.FormatInt(time.Now().UnixNano(), 10)+"-"+filepath.Base(full))
+	}
+	if err = os.MkdirAll(dir, 0o700); err == nil {
+		err = os.Rename(full, to)
+	}
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"ok": false, "error": "could not move that photo"})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
 // uiOnce makes a download link for one shared file that works a single time.

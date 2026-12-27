@@ -2,6 +2,9 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 44
+- PC Library: photo clean-up. Keep or set aside; set-aside photos move to a hidden folder, nothing is deleted.
+
 ## Build 43
 - PC: drag home cards into your own order, save your week as a picture, a flying file when you send.
 - Phone remote: slide buttons for presentations.
