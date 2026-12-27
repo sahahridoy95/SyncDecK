@@ -163,6 +163,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/room/state", a.guestRoom(a.roomState))
 	mux.HandleFunc("/room/do", a.guestRoom(a.roomDo))
 	mux.HandleFunc("/room/media", a.guestRoom(a.roomMedia))
+	mux.HandleFunc("/ui/channels", a.local(a.uiChannels))
+	mux.HandleFunc("/ui/once", a.local(a.uiOnce))
 	mux.HandleFunc("/ui/compress", a.local(a.uiCompress))
 	mux.HandleFunc("/ui/linkget", a.local(a.uiLinkGet))
 	mux.HandleFunc("/s/", a.linkGet)

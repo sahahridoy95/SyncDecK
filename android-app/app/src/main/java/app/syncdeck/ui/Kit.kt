@@ -97,6 +97,22 @@ class Kit(val ctx: Context, val scale: Float) {
     fun clickable(v: View, radius: Int = 14, primary: Boolean = false, onClick: () -> Unit): View {
         v.isFocusable = true
         v.isClickable = true
+        // the same small "press" feel on every card and button, on phone and TV
+        v.setOnTouchListener { view, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                    view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(80).start()
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+            }
+            false
+        }
+        v.setOnFocusChangeListener { view, on -> // TV remote: the chosen card lifts
+            val s = if (on) 1.05f else 1f
+            view.animate().scaleX(s).scaleY(s).setDuration(120).start()
+        }
         val fill = Theme.CARD
         val fillPressed = Theme.CARD2
         v.background = StateListDrawable().apply {

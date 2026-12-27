@@ -2,6 +2,7 @@ package core
 
 import (
 	"io/fs"
+	"net"
 	"net/http"
 	"os"
 	"path"
@@ -70,6 +71,81 @@ func (a *App) uiLibrary(w http.ResponseWriter, r *http.Request) {
 	shares := append([]string{}, a.Cfg.Shares...)
 	a.Cfg.mu.Unlock()
 	writeJSON(w, 200, map[string]any{"ok": true, "items": scanLibrary(shares)})
+}
+
+type Channel struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+// parseM3U reads channel and radio lists; only web addresses are kept.
+func parseM3U(text string, max int) []Channel {
+	var out []Channel
+	name := ""
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(line, "#EXTINF"):
+			if i := strings.LastIndex(line, ","); i >= 0 {
+				name = clip(line[i+1:], 60)
+			}
+		case strings.HasPrefix(line, "#") || line == "":
+		default:
+			if safeURL(line) && len(out) < max {
+				if name == "" {
+					name = clip(path.Base(line), 60)
+				}
+				out = append(out, Channel{name, line})
+			}
+			name = ""
+		}
+	}
+	return out
+}
+
+func (a *App) uiChannels(w http.ResponseWriter, r *http.Request) {
+	a.Cfg.mu.Lock()
+	shares := append([]string{}, a.Cfg.Shares...)
+	a.Cfg.mu.Unlock()
+	items := []Channel{}
+	files := 0
+	for _, root := range shares {
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !d.Type().IsRegular() {
+				return nil
+			}
+			if e := strings.ToLower(filepath.Ext(p)); e != ".m3u" && e != ".m3u8" {
+				return nil
+			}
+			if info, err := d.Info(); err != nil || info.Size() > 1<<20 {
+				return nil
+			}
+			if b, err := os.ReadFile(p); err == nil {
+				items = append(items, parseM3U(string(b), 500-len(items))...)
+			}
+			if files++; files >= 20 || len(items) >= 500 {
+				return filepath.SkipAll
+			}
+			return nil
+		})
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "items": items})
+}
+
+// uiOnce makes a download link for one shared file that works a single time.
+func (a *App) uiOnce(w http.ResponseWriter, r *http.Request) {
+	var q struct{ Share, Path string }
+	if r.Method != http.MethodPost || readJSON(r, &q) != nil {
+		writeJSON(w, 400, map[string]any{"ok": false})
+		return
+	}
+	full, err := a.Cfg.resolve(q.Share, q.Path)
+	if fi, e := os.Stat(full); err != nil || e != nil || fi.IsDir() {
+		writeJSON(w, 404, map[string]any{"ok": false, "error": "file not found"})
+		return
+	}
+	url := "http://" + net.JoinHostPort(localIP().String(), strconv.Itoa(a.HTTPPort)) + "/s/" + a.newLink("get", full, 30, 1)
+	writeJSON(w, 200, map[string]any{"ok": true, "url": url})
 }
 
 // uiMedia plays one shared file inside the dashboard. Picture and player tags cannot

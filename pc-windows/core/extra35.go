@@ -70,7 +70,15 @@ func (a *App) uiCompress(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer compressing.Unlock()
-	in, err := PickFile()
+	var q struct{ Share, Path string }
+	_ = readJSON(r, &q)
+	var in string
+	var err error
+	if q.Path != "" { // a file already in a shared folder
+		in, err = a.Cfg.resolve(q.Share, q.Path)
+	} else {
+		in, err = PickFile()
+	}
 	if err != nil {
 		fail(500, err)
 		return

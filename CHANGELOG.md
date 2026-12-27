@@ -2,6 +2,12 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 39
+- New look: icons in the menu, cards that lift and move, press feedback on phone and TV, greeting colour by time of day.
+- Channels: play M3U TV and radio lists from a shared folder.
+- One-time download QR for a file.
+- If the PC cannot play a video, make an MP4 copy with one press.
+
 ## Build 38
 - Live room: scan a QR code to draw on the shared board, chat, and watch or listen together on every screen.
 
