@@ -47,6 +47,7 @@ func (a *App) Panic() {
 	if a.svc != nil {
 		a.svc.StopAll()
 	}
+	a.room.stop()
 	a.linkMu.Lock()
 	a.links = nil
 	a.linkMu.Unlock()

@@ -53,6 +53,7 @@ type App struct {
 	Board    *Board
 	backup   backupBox
 	routines routineBox
+	room     room
 	canvas   canvasBox
 	quit     chan struct{}
 
@@ -157,6 +158,11 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/ui/canvas", a.local(a.uiCanvas))
 	mux.HandleFunc("/api/canvas", a.authed(a.apiCanvas))
 	mux.HandleFunc("/ui/drop", a.local(a.uiDrop))
+	mux.HandleFunc("/ui/room", a.local(a.uiRoom))
+	mux.HandleFunc("/room", a.guestRoom(a.roomPage))
+	mux.HandleFunc("/room/state", a.guestRoom(a.roomState))
+	mux.HandleFunc("/room/do", a.guestRoom(a.roomDo))
+	mux.HandleFunc("/room/media", a.guestRoom(a.roomMedia))
 	mux.HandleFunc("/ui/compress", a.local(a.uiCompress))
 	mux.HandleFunc("/ui/linkget", a.local(a.uiLinkGet))
 	mux.HandleFunc("/s/", a.linkGet)
