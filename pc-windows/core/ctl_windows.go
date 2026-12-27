@@ -449,6 +449,23 @@ func osKill(id string) bool {
 	return err == nil
 }
 
+// osWindow brings a program's window forward, hides it to the taskbar or fills the screen with it.
+func osWindow(id, what string) bool {
+	pid, err := strconv.Atoi(id)
+	show, ok := map[string]string{"front": "9", "min": "6", "max": "3"}[what]
+	if err != nil || pid <= 0 || !ok {
+		return false
+	}
+	script := `Add-Type -Name W -Namespace S -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindowAsync(System.IntPtr h, int c); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);'
+$h = (Get-Process -Id ` + strconv.Itoa(pid) + `).MainWindowHandle
+[S.W]::ShowWindowAsync($h, ` + show + `) | Out-Null`
+	if what != "min" {
+		script += "\n[S.W]::SetForegroundWindow($h) | Out-Null"
+	}
+	_, err = psRun(script)
+	return err == nil
+}
+
 // osRunInstaller starts the Setup program quietly; it closes this app, installs and starts it again.
 func osRunInstaller(path string) error {
 	c := exec.Command(path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS")

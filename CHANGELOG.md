@@ -2,6 +2,9 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 47
+- Phone remote: bring a PC window forward, fill the screen with it, or hide it.
+
 ## Build 46
 - Phone: send a voice note to any device (a simple intercom). The microphone is used only while you record.
 

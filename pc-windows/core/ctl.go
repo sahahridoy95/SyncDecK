@@ -125,6 +125,11 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 			out["ok"] = false
 			out["error"] = "could not close that program"
 		}
+	case "win":
+		if !osWindow(q.ID, q.K) {
+			out["ok"] = false
+			out["error"] = "could not change that window"
+		}
 	case "keydown":
 		osKey(q.K, true)
 	case "keyup":

@@ -257,7 +257,10 @@ class RemoteActivity : Activity() {
                         line.addView(kit.button("Close") {
                             send(act("kill", "id" to t.optString("id"))) { ui.postDelayed({ load() }, 800) }
                         })
-                        tasks.addView(line, kit.lp(bottom = 6))
+                        tasks.addView(line, kit.lp(bottom = 2))
+                        fun win(k: String) = send(act("win", "id" to t.optString("id"), "k" to k))
+                        tasks.addView(row(kit.tile("\u25B2", "Show") { win("front") }, kit.tile("\u25A2", "Full") { win("max") },
+                            kit.tile("\u2581", "Hide") { win("min") }), kit.lp(bottom = 10))
                     }
                 }
             }
