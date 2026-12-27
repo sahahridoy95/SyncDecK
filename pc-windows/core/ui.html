@@ -87,6 +87,14 @@ nav a svg{vertical-align:-4px;margin-right:10px}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
 .hero.morning{border-left:6px solid #FFB000}.hero.day{border-left:6px solid #22D3EE}.hero.evening{border-left:6px solid #FF6A00}.hero.night{border-left:6px solid #6366F1}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.map{position:relative;height:320px;perspective:700px}
+.floor{position:absolute;left:8%;right:8%;top:18%;bottom:6%;border-radius:50%;border:2px solid var(--line);background:radial-gradient(circle,var(--card2),transparent 70%);transform:rotateX(55deg)}
+.node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;min-width:92px;max-width:130px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--tx);box-shadow:0 10px 18px rgba(0,0,0,.35);cursor:pointer;overflow:hidden}
+.node i,.easy i{font-style:normal;font-size:24px}.node b{font-size:12px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.node small{color:var(--ok);font-size:11px}
+.node.me{border-color:var(--ac)}.node.off{opacity:.5}
+.easy{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:16px}
+.easy button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:30px 10px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--tx);font-size:22px;box-shadow:0 8px 16px rgba(0,0,0,.3);cursor:pointer}.easy i{font-size:54px}
+#now{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;border:1px solid var(--line);border-radius:30px;padding:9px 22px;color:var(--tx);font-weight:700;cursor:pointer}
 </style></head><body>
 <aside>
 <div class="brand"><svg width="32" height="32" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#141414"/><path d="M25 80V47a25 25 0 0 1 50 0v33" fill="none" stroke="#F4EFE4" stroke-width="7"/><path d="M37 80V48a13 13 0 0 1 13-13v45z" fill="#FFB000"/><path d="M50 35l17 10v38l-17-3z" fill="#FF6A00"/></svg>SyncDecK</div>
@@ -105,7 +113,7 @@ nav a svg{vertical-align:-4px;margin-right:10px}
 const T="__UI_TOKEN__";const H={"X-UI-Token":T,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);let S=null,cur=null,page="home",remoteId=null,busy=false,lastKey="";
 const icon={pc:"PC",phone:"Phone",tv:"TV"};
-const pages=[["home","Devices"],["share","Files"],["play","Play"],["control","Control"],["board","Board"],["auto","Routines"],["media","Library"],["room","Live room"],["draw","Draw"],["settings","Settings"]];let sub="remote";
+const pages=[["home","Devices"],["easy","Easy"],["share","Files"],["play","Play"],["control","Control"],["board","Board"],["auto","Routines"],["media","Library"],["room","Live room"],["draw","Draw"],["settings","Settings"]];let sub="remote";
 async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:H,body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
 function btn(t,fn,c){const b=el("button",c||"",t);b.onclick=fn;return b}
@@ -184,6 +192,7 @@ const ql=q.trim().toLowerCase();
 if(ql){const hits=[["Devices","home"],["Control (remote, mouse, keyboard)","control"],["Files (share, FTP, WebDAV)","share"],["Play (watch screen, game pad)","play"],["Clean junk","home"],["Settings (theme, speed, schedule)","settings"],["Updates","settings"]].filter(x=>x[0].toLowerCase().includes(ql));
 if(hits.length){const c=el("div","card");c.appendChild(el("h2","","Go to"));hits.forEach(x=>{const a=el("div","item",x[0]);a.onclick=()=>{q="";go(x[1])};c.appendChild(a)});p.appendChild(c)}}
 const st=el("div","stats");[[on,"Online now"],[pr,"Connected"],[(S.offline||[]).length,"Offline"],[act,"Transfers running"]].forEach(([n,t])=>{const c=el("div","stat");c.appendChild(el("b","",String(n)));c.appendChild(el("span","",t));st.appendChild(c)});p.appendChild(st);
+if(!ql){p.appendChild(mapCard());p.appendChild(shareCard())}
 const g=el("div","devs");const match=d=>!ql||(d.nick||d.name).toLowerCase().includes(ql)||d.name.toLowerCase().includes(ql)||(d.type||"").includes(ql);
 (S.online||[]).filter(match).forEach(d=>g.appendChild(devCard(d,true)));(S.offline||[]).filter(match).forEach(d=>g.appendChild(devCard(d,false)));p.appendChild(g);
 if(!g.children.length)p.appendChild(el("div","card empty",ql?"Nothing matches.":"Looking for devices. Open SyncDecK on another device on this Wi-Fi."));
@@ -311,11 +320,11 @@ const out=el("div","empty");out.style.marginTop="12px";const bar=el("div","prog"
 const watch=async()=>{for(;;){const r=await api("/ui/update?status=1");const j=r.j||{};bar.style.display="block";fill.style.width=(j.pct||0)+"%";if(j.error){out.textContent="Update failed: "+j.error;bar.style.display="none";return}out.textContent=(j.text||"Downloading")+"  "+(j.pct||0)+"%";if(!j.busy&&(j.pct||0)<100)return;await new Promise(z=>setTimeout(z,500))}};
 const b=btn("Check for updates",async()=>{out.textContent="Checking...";const r=await api("/ui/update");const j=r.j;out.textContent=!j.ok?j.error:(j.newer?"A new version is available.":"You have the latest version.");if(j.ok&&j.newer){const u=btn("Update now",async()=>{u.disabled=true;out.textContent="Starting...";await api("/ui/update?apply=1",{});watch()});u.style.marginTop="10px";c.appendChild(u)}});b.style.marginTop="14px";c.appendChild(b);c.appendChild(out);c.appendChild(bar);p.appendChild(c)}
 
-function render(){if(!S)return;({home:renderHome,control:renderControl,play:renderPlay,share:renderShare,settings:renderSettings,board:renderBoard,auto:renderRoutines,media:renderLibrary,draw:renderDraw,room:renderRoom})[page]()}
+function render(){if(!S)return;({home:renderHome,control:renderControl,play:renderPlay,share:renderShare,settings:renderSettings,board:renderBoard,auto:renderRoutines,media:renderLibrary,draw:renderDraw,room:renderRoom,easy:renderEasy})[page]()}
 async function tick(){if(busy)return;busy=true;try{const r=await api("/ui/state");if(!r.ok)return;S=r.j;applyTheme();
 $("me").textContent=S.self.name;$("stDot").className="dotl"+(S.settings.active?"":" off");$("stTxt").textContent=S.settings.active?"On":"Off";
 $("banner").style.display=S.pending?"block":"none";if(S.pending)$("code").textContent=S.pending.code.replace(/(\d{3})(\d{3})/,"$1 $2");
-noticeNew();
+noticeNew();nowPill();
 // Redraw only pages that show live data, so inputs are not reset while you use them.
 const key=page+"|"+(page=="home"?JSON.stringify([S.online,S.offline,S.transfers,S.shares,q?"":Math.floor(Date.now()/5000)]):(page=="control")?paired().map(d=>d.id).join():"");
 if(key!=lastKey){lastKey=key;render()}}finally{busy=false}}
@@ -402,5 +411,27 @@ function palOpen(){$("pal").style.display="flex";$("palq").value="";palSel=0;pal
 addEventListener("keydown",e=>{const open=$("pal").style.display=="flex";if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=="k"){e.preventDefault();open?$("pal").style.display="none":palOpen();return}if(!open)return;if(e.key=="Escape")$("pal").style.display="none";else if(e.key=="ArrowDown"){e.preventDefault();palSel=(palSel+1)%Math.max(1,palList.length);palDraw()}else if(e.key=="ArrowUp"){e.preventDefault();palSel=(palSel+palList.length-1)%Math.max(1,palList.length);palDraw()}else if(e.key=="Enter")palRun(palSel)});
 $("palq").oninput=()=>{palSel=0;palDraw()};$("pal").onclick=e=>{if(e.target.id=="pal")$("pal").style.display="none"};
 const sb=btn("Search  Ctrl+K",palOpen,"ghost sm");document.querySelector("aside").insertBefore(sb,$("nav"));
+// one picture of every device; the bars show how fast it answers on this Wi-Fi
+let pings={},pingAt=0,shareDraft="";
+const kind=d=>(d.type||"").includes("tv")?"\uD83D\uDCFA":(d.type||"").includes("phone")||d.type=="android"?"\uD83D\uDCF1":"\uD83D\uDCBB";
+function bars(ms){const n=ms==null||ms<0?0:ms<15?4:ms<40?3:ms<120?2:1;return "\u25AE".repeat(n)+"\u25AF".repeat(4-n)}
+async function pingAll(){if(Date.now()-pingAt<15000)return;pingAt=Date.now();const r=await api("/ui/ping");if(r.ok){pings=r.j.ms||{};lastKey=""}}
+function mapCard(){pingAll();const c=el("div","card");c.appendChild(el("h2","","My Wi-Fi"));const m=el("div","map"),f=el("div","floor");m.appendChild(f);
+const node=(cls,x,y,ic,name,sub,fn)=>{const n=el("button","node "+cls);n.style.left=x+"%";n.style.top=y+"%";n.appendChild(el("i","",ic));n.appendChild(el("b","",name));n.appendChild(el("small","",sub));n.onclick=fn;m.appendChild(n)};
+node("me",50,50,"\uD83D\uDCBB",S.self.name,"this PC",()=>go("easy"));
+const all=(S.online||[]).concat(S.offline||[]).slice(0,8);all.forEach((d,i)=>{const a=2*Math.PI*i/all.length-Math.PI/2,on=(S.online||[]).includes(d);node(on?"on":"off",50+38*Math.cos(a),50+34*Math.sin(a),kind(d),d.nick||d.name,on?bars(pings[d.id]):"offline",()=>{if(on&&d.paired){remoteId=d.id;go("control")}})});c.appendChild(m);return c}
+// one box for text, links and files
+function shareCard(){const c=el("div","card");c.appendChild(el("h2","","Share anything"));const t=el("input");t.type="text";t.className="srch";t.placeholder="Type text or paste a link, then pick a device";t.value=shareDraft;t.oninput=()=>shareDraft=t.value;c.appendChild(t);
+const d=paired().filter(x=>(S.online||[]).some(o=>o.id==x.id));if(!d.length){c.appendChild(el("div","empty","Connect a device first."));return c}
+d.forEach(x=>{const r=el("div","lg");const n=el("span","",kind(x)+" "+(x.nick||x.name));n.style.flex="1";r.appendChild(n);
+r.appendChild(btn("Send",async()=>{const s=shareDraft.trim();if(!s)return toastMsg("Type something first");const link=/^https?:\/\/\S+$/i.test(s);const a=await api("/ui/ctl",{id:x.id,a:link?"open.url":"clip.set",s,url:s});toastMsg(a.ok&&a.j.ok!==false?(link?"Link opened there":"Copied there"):"That device could not take it")},"sm"));
+r.appendChild(btn("File",()=>api("/ui/send",{id:x.id}),"sm ghost"));c.appendChild(r)});return c}
+// floating bar that shows what is moving right now
+function nowPill(){let p=$("now");if(!p){p=el("button","");p.id="now";p.onclick=()=>go("home");document.body.appendChild(p)}const a=(S.transfers||[]).filter(x=>x.status=="active");if(!a.length){p.style.display="none";return}
+const tot=a.reduce((s,x)=>s+(x.total||0),0),done=a.reduce((s,x)=>s+(x.done||0),0),pc=tot?Math.round(done*100/tot):0;p.style.display="block";p.textContent="\u21C5 "+a.length+" moving \u00B7 "+pc+"%";p.style.background="linear-gradient(90deg,var(--ac) "+pc+"%,var(--card2) "+pc+"%)"}
+// big picture buttons for children and elders, with a short Bangla guide
+const GUIDE="এই পাতার বড় বোতামগুলোতে চাপ দিন। ফাইল পাঠাতে ফাইল, টিভি বা ফোন চালাতে রিমোট, আর ছবি-ভিডিও দেখতে লাইব্রেরি।";
+function renderEasy(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Easy"));const g=el("div","easy");[["\uD83D\uDCC1","ফাইল","share"],["\uD83C\uDFAE","রিমোট","control"],["\uD83C\uDFAC","লাইব্রেরি","media"],["\uD83C\uDFA8","আঁকা","draw"],["\uD83D\uDCCC","বোর্ড","board"],["\uD83D\uDCBB","ডিভাইস","home"]].forEach(([i,t,k])=>{const b=el("button","");b.appendChild(el("i","",i));b.appendChild(el("b","",t));b.onclick=()=>go(k);g.appendChild(b)});p.appendChild(g);
+const c=el("div","card");c.appendChild(el("h2","","সাহায্য"));c.appendChild(el("div","",GUIDE));c.appendChild(btn("\uD83D\uDD0A শুনুন",()=>{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(GUIDE);u.lang="bn-BD";speechSynthesis.cancel();speechSynthesis.speak(u)},"ghost sm"));p.appendChild(c)}
 applyText();buildNav();setInterval(tick,1000);tick();
 </script></body></html>

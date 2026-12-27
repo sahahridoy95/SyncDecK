@@ -56,7 +56,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    lint { abortOnError = false; checkReleaseBuilds = false }
+    lint { checkOnly += "NewApi"; error += "NewApi"; abortOnError = true; checkReleaseBuilds = false }
 }
 
 dependencies {

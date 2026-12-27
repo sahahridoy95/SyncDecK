@@ -40,6 +40,9 @@ jobs:
             keytool -genkeypair -keystore android-app/app/syncdeck.jks -alias syncdeck -keyalg RSA -keysize 2048 -validity 10000 -storepass "$P" -keypass "$P" -dname "CN=SyncDecK"
             echo "SYNCDECK_KS_PASS=$P" >> "$GITHUB_ENV"
           fi
+      - name: Check everything runs on Android 5.1 (API 22)
+        working-directory: android-app
+        run: gradle lintMobileRelease lintTvRelease --no-daemon
       - name: Build APKs (phone + TV)
         working-directory: android-app
         run: gradle assembleMobileRelease assembleTvRelease --no-daemon --stacktrace

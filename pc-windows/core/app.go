@@ -189,6 +189,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/ui/screenurl", a.local(a.uiScreenURL))
 	mux.HandleFunc("/ui/update", a.local(a.uiUpdate))
 	mux.HandleFunc("/ui/speed", a.local(a.uiSpeed))
+	mux.HandleFunc("/ui/ping", a.local(a.uiPing))
 	mux.HandleFunc("/ui/transfer", a.local(a.uiTransfer))
 	mux.HandleFunc("/ui/health", a.local(a.uiHealth))
 	mux.HandleFunc("/ui/peerstyle", a.local(a.uiPeerStyle))

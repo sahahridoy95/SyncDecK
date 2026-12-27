@@ -2,6 +2,10 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 41
+- PC: a picture map of your Wi-Fi with signal bars, one box to share text, links or files, a moving-transfer bar, and an Easy page with big buttons and a Bangla guide.
+- Every build is now checked to run on Android 5.1 and newer (phone and TV).
+
 ## Build 40
 - Phone and TV home show the same big numbers and time-of-day colour as the PC.
 - Remote: picture buttons for play, volume and power; mouse-shaped touchpad buttons.
