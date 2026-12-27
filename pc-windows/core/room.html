@@ -8,7 +8,7 @@ button{cursor:pointer}button.on{background:#FFB000;color:#141414;border-color:#F
 canvas{width:100%;aspect-ratio:16/10;background:#fff;border-radius:10px;touch-action:none;display:block}
 video{width:100%;max-height:55vh;border-radius:10px;background:#000}#log{max-height:200px;overflow:auto;margin-bottom:8px;overflow-wrap:anywhere}
 </style></head><body><main>
-<div class="card" id="pc" hidden><div class="row"><b id="title"></b><button id="join">Join playback</button></div><video id="v" controls playsinline></video></div>
+<div class="card" id="pc" hidden><div class="row"><b id="title"></b><button id="join">Join playback</button><select id="wall" aria-label="Video wall: which part this screen shows"><option value="">Whole picture</option><option value="0% 50%">Wall: left half</option><option value="100% 50%">Wall: right half</option><option value="0% 0%">Wall: top left</option><option value="100% 0%">Wall: top right</option><option value="0% 100%">Wall: bottom left</option><option value="100% 100%">Wall: bottom right</option></select></div><div style="overflow:hidden"><video id="v" controls playsinline style="display:block;width:100%"></video></div></div>
 <div class="card"><div class="row" id="tools"></div><canvas id="c" width="1280" height="800"></canvas></div>
 <div class="card"><div id="log"></div><div class="row"><input id="who" placeholder="Your name" size="10" maxlength="24"><input id="say" placeholder="Message" maxlength="300" style="flex:1"><button id="send">Send</button></div></div>
 <div id="st"></div></main><script>
@@ -38,4 +38,7 @@ if(s.chatN!=chatN){chatN=s.chatN;const log=$("log");log.innerHTML="";s.chat.forE
 play=s.play;if(play.seq){$("pc").hidden=false;if(play.seq!=seq){seq=play.seq;$("title").textContent=play.name;v.src="/room/media"+q+"&s="+seq}if(Date.now()-mine>2000)follow()}}catch(e){$("st").textContent="Trying to reconnect..."}
 setTimeout(tick,1000)}
 tick();
+
+// video wall: each screen zooms into its own part of the same picture
+$("wall").onchange=e=>{const at=e.target.value;v.style.transformOrigin=at;v.style.transform=at?"scale(2)":"";v.controls=!at};
 </script></body></html>

@@ -2,6 +2,9 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 48
+- Live room video wall: put 2 or 4 screens side by side, each shows its part of one video.
+
 ## Build 47
 - Phone remote: bring a PC window forward, fill the screen with it, or hide it.
 
