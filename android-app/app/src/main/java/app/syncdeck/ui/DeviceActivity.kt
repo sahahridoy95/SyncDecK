@@ -57,6 +57,61 @@ class DeviceActivity : Activity() {
         }
     }
 
+    /** Records a short message and sends it as a sound file: a simple intercom. */
+    private fun voiceNote() {
+        if (android.os.Build.VERSION.SDK_INT >= 23 &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 41)
+            return
+        }
+        val file = java.io.File(cacheDir, "voice.m4a")
+        val rec = android.media.MediaRecorder()
+        try {
+            rec.setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+            rec.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+            rec.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+            rec.setMaxDuration(60_000)
+            rec.setOutputFile(file.absolutePath)
+            rec.prepare()
+            rec.start()
+        } catch (_: Exception) {
+            rec.release()
+            android.widget.Toast.makeText(this, "The microphone is busy", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        var done = false
+        fun finishNote(send: Boolean) {
+            if (done) return
+            done = true
+            val ok = try { rec.stop(); true } catch (_: RuntimeException) { false }
+            rec.release()
+            val d = engine.discovery.find(devId)
+            if (!send || !ok || d == null) { file.delete(); return }
+            val name = "Voice-" + java.text.SimpleDateFormat("HHmmss", java.util.Locale.US).format(java.util.Date()) + ".m4a"
+            engine.send(d, name, file.length(), file.inputStream())
+            android.widget.Toast.makeText(this, "Voice note sent", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        val box = android.app.AlertDialog.Builder(this).setTitle("Recording (up to 1 minute)")
+            .setPositiveButton("Send") { _, _ -> finishNote(true) }
+            .setNegativeButton("Cancel") { _, _ -> finishNote(false) }
+            .create()
+        box.setOnDismissListener { finishNote(false) }
+        stopNote = { box.dismiss() }
+        box.show()
+    }
+
+    private var stopNote: (() -> Unit)? = null
+
+    override fun onPause() {
+        stopNote?.invoke()
+        stopNote = null
+        super.onPause()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == 41 && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) voiceNote()
+    }
+
     /** Shows only what this device can really do. [caps] is the device's own report (null until it answers). */
     private fun buildTiles(caps: JSONObject?) {
         grid.removeAllViews()
@@ -76,6 +131,7 @@ class DeviceActivity : Activity() {
             }
             add("remote", "Remote") { startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", devId)) }
             add("gear", "Test controls") { testControls() }
+            if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_MICROPHONE)) add("volume", "Voice note") { voiceNote() }
             if (devType == "pc" || devType == "phone") add("swap", "Open link") { askLink() }
             if (devType == "pc") add("power", "Sleep timer") { askSleep() }
             if (devType == "pc") add("play", "Routines") { startActivity(Intent(this, BoardActivity::class.java).putExtra("id", devId).putExtra("name", devName).putExtra("mode", "routines")) }

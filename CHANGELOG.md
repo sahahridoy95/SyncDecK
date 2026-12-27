@@ -2,6 +2,9 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 46
+- Phone: send a voice note to any device (a simple intercom). The microphone is used only while you record.
+
 ## Build 45
 - PC Library: read PDF and text files, make a PDF from photos, lyrics that follow the song (.lrc).
 - PC: your own colour, device pictures, demo mode.
