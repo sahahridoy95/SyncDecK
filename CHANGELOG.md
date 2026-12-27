@@ -2,6 +2,10 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 43
+- PC: drag home cards into your own order, save your week as a picture, a flying file when you send.
+- Phone remote: slide buttons for presentations.
+
 ## Build 41
 - PC: a picture map of your Wi-Fi with signal bars, one box to share text, links or files, a moving-transfer bar, and an Easy page with big buttons and a Bangla guide.
 - Every build is now checked to run on Android 5.1 and newer (phone and TV).

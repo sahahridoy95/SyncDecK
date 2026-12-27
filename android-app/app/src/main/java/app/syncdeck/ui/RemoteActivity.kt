@@ -199,6 +199,9 @@ class RemoteActivity : Activity() {
         c.addView(row(kit.tile("\u23EE", "Previous") { send(act("media", "k" to "prev")) },
             kit.tile("\u23EF", "Play") { send(act("media", "k" to "playpause")) },
             kit.tile("\u23ED", "Next") { send(act("media", "k" to "next")) }))
+        c.addView(kit.section("Slides"), kit.lp(top = 18, bottom = 6))
+        c.addView(row(kit.tile("\u25C0", "Back") { key("left") }, kit.tile("screen", "Start show") { key("f5") },
+            kit.tile("\u25B6", "Forward") { key("right") }))
         c.addView(kit.section("Volume"), kit.lp(top = 18, bottom = 6))
         val step = if (isPc) 2 else 1
         val bar = android.widget.SeekBar(this).apply {

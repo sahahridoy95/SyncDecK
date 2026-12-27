@@ -95,6 +95,8 @@ nav a svg{vertical-align:-4px;margin-right:10px}
 .easy{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:16px}
 .easy button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:30px 10px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--tx);font-size:22px;box-shadow:0 8px 16px rgba(0,0,0,.3);cursor:pointer}.easy i{font-size:54px}
 #now{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;border:1px solid var(--line);border-radius:30px;padding:9px 22px;color:var(--tx);font-weight:700;cursor:pointer}
+.fly{position:fixed;z-index:60;font-size:34px;pointer-events:none;animation:fly .9s ease-in forwards}@keyframes fly{to{transform:translate(30vw,-60vh) scale(.3) rotate(25deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.fly{display:none}}
 </style></head><body>
 <aside>
 <div class="brand"><svg width="32" height="32" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#141414"/><path d="M25 80V47a25 25 0 0 1 50 0v33" fill="none" stroke="#F4EFE4" stroke-width="7"/><path d="M37 80V48a13 13 0 0 1 13-13v45z" fill="#FFB000"/><path d="M50 35l17 10v38l-17-3z" fill="#FF6A00"/></svg>SyncDecK</div>
@@ -203,7 +205,7 @@ const dp=sy.diskTotal>0?Math.round((sy.diskTotal-sy.diskFree)*100/sy.diskTotal):
 const up=el("div","ring");up.appendChild(el("b","",dur(sy.uptime==null?-1:sy.uptime)));up.appendChild(el("span","","PC uptime"));up.appendChild(el("em","","App "+dur(stt.uptime||0)));rr.appendChild(up);gc.appendChild(rr);p.appendChild(gc);
 const wc=el("div","card");wc.appendChild(el("h2","","Data this week"));
 const sm=el("div","lg");sm.appendChild(el("span","pill go","Today got "+fmt(stt.todayIn||0)));sm.appendChild(el("span","pill","Today sent "+fmt(stt.todayOut||0)));sm.appendChild(el("span","pill","Average speed "+sp(stt.avgSpeed||0)));wc.appendChild(sm);
-wc.appendChild(weekChart(stt.week||[]));wc.appendChild(el("div","lbl","This week: got "+fmt(stt.weekIn||0)+", sent "+fmt(stt.weekOut||0)+", "+(stt.weekFiles||0)+" file(s)"+(stt.busiest?". Busiest day: "+stt.busiest+".":"")));wc.appendChild(el("div","lbl","Dark bar = received, light bar = sent"));p.appendChild(wc);
+wc.appendChild(weekChart(stt.week||[]));wc.appendChild(btn("Save as picture",weekPicture,"ghost sm"));wc.appendChild(el("div","lbl","This week: got "+fmt(stt.weekIn||0)+", sent "+fmt(stt.weekOut||0)+", "+(stt.weekFiles||0)+" file(s)"+(stt.busiest?". Busiest day: "+stt.busiest+".":"")));wc.appendChild(el("div","lbl","Dark bar = received, light bar = sent"));p.appendChild(wc);
 const jc=el("div","card");jc.appendChild(el("h2","","Cleaner"));
 if(junk==null){jc.appendChild(el("div","empty","Finds old temporary files (older than 2 days) in this PC's temp folder. Nothing is deleted until you confirm."));jc.appendChild(btn("Scan",async()=>{const r=await api("/ui/junk");junk=r.j;lastKey="";render()}))}
 else if(!junk.count)jc.appendChild(el("div","empty",junk.msg||"No old temporary files found."));
@@ -218,7 +220,7 @@ p.appendChild(hc);
 const t=el("div","card");const th=el("div","lg");th.appendChild(el("h2","","Transfer center"));th.firstChild.style.flex="1";th.firstChild.style.margin="0";
 if((S.transfers||[]).some(x=>x.status!="active"&&x.status!="paused"))th.appendChild(btn("Clear finished",async()=>{await api("/ui/transfer",{action:"clear-all"});lastKey="";tick()},"sm ghost"));t.appendChild(th);
 (S.transfers||[]).forEach(x=>t.appendChild(trRow(x)));
-if(!(S.transfers||[]).length)t.appendChild(el("div","empty","No transfers yet."));p.appendChild(t)}
+if(!(S.transfers||[]).length)t.appendChild(el("div","empty","No transfers yet."));p.appendChild(t);arrange()}
 
 function renderControl(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Control"));const d=paired();
 if(!d.length){p.appendChild(el("div","card empty","Pair with a device first (Devices page)."));return}
@@ -425,7 +427,7 @@ function shareCard(){const c=el("div","card");c.appendChild(el("h2","","Share an
 const d=paired().filter(x=>(S.online||[]).some(o=>o.id==x.id));if(!d.length){c.appendChild(el("div","empty","Connect a device first."));return c}
 d.forEach(x=>{const r=el("div","lg");const n=el("span","",kind(x)+" "+(x.nick||x.name));n.style.flex="1";r.appendChild(n);
 r.appendChild(btn("Send",async()=>{const s=shareDraft.trim();if(!s)return toastMsg("Type something first");const link=/^https?:\/\/\S+$/i.test(s);const a=await api("/ui/ctl",{id:x.id,a:link?"open.url":"clip.set",s,url:s});toastMsg(a.ok&&a.j.ok!==false?(link?"Link opened there":"Copied there"):"That device could not take it")},"sm"));
-r.appendChild(btn("File",()=>api("/ui/send",{id:x.id}),"sm ghost"));c.appendChild(r)});return c}
+const fb=btn("File",async()=>{const a=await api("/ui/send",{id:x.id});if(a.ok&&!a.j.cancelled)fly(fb)},"sm ghost");r.appendChild(fb);c.appendChild(r)});return c}
 // floating bar that shows what is moving right now
 function nowPill(){let p=$("now");if(!p){p=el("button","");p.id="now";p.onclick=()=>go("home");document.body.appendChild(p)}const a=(S.transfers||[]).filter(x=>x.status=="active");if(!a.length){p.style.display="none";return}
 const tot=a.reduce((s,x)=>s+(x.total||0),0),done=a.reduce((s,x)=>s+(x.done||0),0),pc=tot?Math.round(done*100/tot):0;p.style.display="block";p.textContent="\u21C5 "+a.length+" moving \u00B7 "+pc+"%";p.style.background="linear-gradient(90deg,var(--ac) "+pc+"%,var(--card2) "+pc+"%)"}
@@ -433,5 +435,18 @@ const tot=a.reduce((s,x)=>s+(x.total||0),0),done=a.reduce((s,x)=>s+(x.done||0),0
 const GUIDE="এই পাতার বড় বোতামগুলোতে চাপ দিন। ফাইল পাঠাতে ফাইল, টিভি বা ফোন চালাতে রিমোট, আর ছবি-ভিডিও দেখতে লাইব্রেরি।";
 function renderEasy(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Easy"));const g=el("div","easy");[["\uD83D\uDCC1","ফাইল","share"],["\uD83C\uDFAE","রিমোট","control"],["\uD83C\uDFAC","লাইব্রেরি","media"],["\uD83C\uDFA8","আঁকা","draw"],["\uD83D\uDCCC","বোর্ড","board"],["\uD83D\uDCBB","ডিভাইস","home"]].forEach(([i,t,k])=>{const b=el("button","");b.appendChild(el("i","",i));b.appendChild(el("b","",t));b.onclick=()=>go(k);g.appendChild(b)});p.appendChild(g);
 const c=el("div","card");c.appendChild(el("h2","","সাহায্য"));c.appendChild(el("div","",GUIDE));c.appendChild(btn("\uD83D\uDD0A শুনুন",()=>{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(GUIDE);u.lang="bn-BD";speechSynthesis.cancel();speechSynthesis.speak(u)},"ghost sm"));p.appendChild(c)}
+// home cards can be dragged into any order; the order is remembered on this PC
+function cardOrder(){try{return JSON.parse(localStorage.getItem("order")||"[]")}catch(e){return window.order||[]}}
+function arrange(){const p=$("page"),cards=[...p.children].filter(c=>c.classList.contains("card")&&c.querySelector("h2"));if(cards.length<2)return;const name=c=>c.querySelector("h2").textContent,o=cardOrder();
+const at=c=>{const i=o.indexOf(name(c));return i<0?99:i};cards.slice().sort((a,b)=>at(a)-at(b)).forEach(c=>p.appendChild(c));
+cards.forEach(c=>{const h=c.querySelector("h2");h.draggable=true;h.style.cursor="grab";h.title="Drag to move";
+h.ondragstart=e=>e.dataTransfer.setData("card",name(c));c.ondragover=e=>{if(e.dataTransfer.types.includes("card")){e.preventDefault();e.stopPropagation()}};
+c.ondrop=e=>{const from=e.dataTransfer.getData("card");if(!from)return;e.preventDefault();e.stopPropagation();const now=[...p.children].filter(x=>x.classList.contains("card")&&x.querySelector("h2")).map(name).filter(x=>x!=from);now.splice(now.indexOf(name(c)),0,from);window.order=now;try{localStorage.setItem("order",JSON.stringify(now))}catch(x){}renderHome()}})}
+// a file icon flies up when something is sent
+function fly(from){const r=from.getBoundingClientRect(),f=el("div","fly","\uD83D\uDCC4");f.style.left=r.left+"px";f.style.top=r.top+"px";document.body.appendChild(f);setTimeout(()=>f.remove(),900)}
+// the week as a picture you can save or share
+function weekPicture(){const s=S.stats||{},c=el("canvas");c.width=1080;c.height=1080;const x=c.getContext("2d"),g=x.createLinearGradient(0,0,1080,1080);g.addColorStop(0,"#0e7490");g.addColorStop(1,"#4338ca");x.fillStyle=g;x.fillRect(0,0,1080,1080);x.fillStyle="#fff";
+const t=(txt,y,size)=>{x.font="bold "+size+"px sans-serif";x.fillText(txt,90,y)};t("SyncDecK",150,64);t("My week",230,44);t(fmt(s.weekIn||0),400,120);t("received",460,40);t(fmt(s.weekOut||0),620,120);t("sent",680,40);t((s.weekFiles||0)+" files",820,80);t("Busiest day: "+(s.busiest||"-"),900,44);t("All on home Wi-Fi, no cloud",1000,34);
+const a=el("a");a.href=c.toDataURL("image/png");a.download="syncdeck-week.png";a.click()}
 applyText();buildNav();setInterval(tick,1000);tick();
 </script></body></html>
