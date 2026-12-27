@@ -152,6 +152,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/ui/peerstyle", a.local(a.uiPeerStyle))
 	mux.HandleFunc("/ui/peerlevel", a.local(a.uiPeerLevel))
 	mux.HandleFunc("/ui/seclog", a.local(a.uiSecLog))
+	mux.HandleFunc("/ui/panic", a.local(a.uiPanic))
+	mux.HandleFunc("/ui/statement", a.local(a.uiStatement))
 	mux.HandleFunc("/ui/junk", a.local(a.uiJunk))
 	mux.HandleFunc("/ui/qr", a.local(a.uiQR))
 	mux.HandleFunc("/ui/shot", a.local(a.uiShot))

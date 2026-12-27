@@ -39,6 +39,33 @@ func (a *App) uiSecLog(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true, "events": a.Sec.List()})
 }
 
+// Panic takes back control rights from every paired device, stops the sharing services and cancels all links.
+func (a *App) Panic() {
+	for _, id := range a.Cfg.PeerIDs() {
+		a.Cfg.SetPeerLevel(id, LevelView)
+	}
+	if a.svc != nil {
+		a.svc.StopAll()
+	}
+	a.linkMu.Lock()
+	a.links = nil
+	a.linkMu.Unlock()
+	a.Sec.Add("panic", "Panic lock: all devices set to View only, sharing and links stopped")
+}
+
+func (a *App) uiPanic(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSON(w, 405, map[string]any{"ok": false})
+		return
+	}
+	a.Panic()
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+func (a *App) uiStatement(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]any{"ok": true, "days": a.Stats.DayCopy()})
+}
+
 type junkFile struct {
 	Path string `json:"path"`
 	Size int64  `json:"size"`

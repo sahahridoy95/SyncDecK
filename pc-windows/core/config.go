@@ -177,6 +177,17 @@ func (c *Config) PeerLevel(id string) string {
 	return LevelAll
 }
 
+// PeerIDs lists the paired devices.
+func (c *Config) PeerIDs() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make([]string, 0, len(c.Peers))
+	for id := range c.Peers {
+		out = append(out, id)
+	}
+	return out
+}
+
 // SetPeerLevel changes what a paired device may do here.
 func (c *Config) SetPeerLevel(id, level string) bool {
 	c.mu.Lock()

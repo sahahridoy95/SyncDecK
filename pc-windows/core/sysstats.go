@@ -104,6 +104,17 @@ func (s *Stats) save() {
 	}
 }
 
+// DayCopy returns a copy of the daily totals.
+func (s *Stats) DayCopy() map[string]DayStat {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]DayStat, len(s.Days))
+	for k, v := range s.Days {
+		out[k] = *v
+	}
+	return out
+}
+
 // Summary returns the last 7 days, today's totals, average speed and favourites for the dashboard.
 func (s *Stats) Summary() map[string]any {
 	s.mu.Lock()

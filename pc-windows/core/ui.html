@@ -6,6 +6,16 @@
 [data-mode=light]{--bg:#F3F5F9;--side:#FFFFFF;--card:#FFFFFF;--card2:#EEF1F6;--line:#DCE1EA;--tx:#141821;--mu:#5C667A;--on:#FFFFFF}
 [data-accent=green]{--ac:#22C55E}[data-accent=violet]{--ac:#8B5CF6}[data-accent=orange]{--ac:#F59E0B}[data-accent=blue]{--ac:#3B82F6}
 [data-mode=light][data-accent=cyan]{--ac:#0891B2}[data-mode=light][data-accent=green]{--ac:#15803D}[data-mode=light][data-accent=orange]{--ac:#B45309}
+[data-pack=amoled]{--bg:#000;--side:#000;--card:#0A0A0A;--card2:#121212;--line:#1F1F1F;--tx:#F2F2F2;--mu:#909090}
+[data-pack=paper]{--bg:#F4EFE4;--side:#EDE6D6;--card:#FFFBF2;--card2:#F0E9DA;--line:#DDD3BE;--tx:#221E17;--mu:#6B6252;--ac:#A8480A;--on:#FFF}
+[data-pack=sunset]{--bg:#1B1020;--side:#22132A;--card:#2A1833;--card2:#341F3F;--line:#4A2E55;--tx:#FBEFF4;--mu:#C0A3B8;--ac:#FF8A5B;--on:#2A0E04}
+[data-pack=neon]{--bg:#05080F;--side:#080D18;--card:#0C1322;--card2:#111B30;--line:#1D2C4D;--tx:#E6F4FF;--mu:#7F9AC0;--ac:#C6F432;--on:#141F00}
+[data-pack=festival]{--bg:#1A0A0A;--side:#220D0D;--card:#2B1111;--card2:#361818;--line:#542626;--tx:#FFF4E2;--mu:#D3A98E;--ac:#FFC531;--on:#2A1700}
+#pal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;justify-content:center;align-items:flex-start;padding-top:12vh;z-index:50}
+#pal>div{width:min(520px,92vw);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#pal input{width:100%}#pal a{display:block;padding:9px 12px;border-radius:9px;cursor:pointer}#pal a.on,#pal a:hover{background:var(--card2);color:var(--ac)}
+#stm{position:fixed;inset:0;background:var(--bg);display:none;overflow:auto;padding:30px;z-index:40}#stm table{width:100%;max-width:640px;border-collapse:collapse}#stm td,#stm th{border-bottom:1px solid var(--line);padding:8px;text-align:right}#stm td:first-child,#stm th:first-child{text-align:left}
+@media print{body{display:block;background:#fff;color:#000}body>*:not(#stm){display:none!important}#stm{display:block;position:static;background:#fff;color:#000}#stm button{display:none}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;min-height:100vh}
 aside{width:220px;background:var(--side);border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;font-size:19px;font-weight:600}
@@ -72,7 +82,7 @@ select,input[type=text],input[type=time]{background:var(--card2);color:var(--tx)
 @media(max-width:760px){aside{display:none}main{padding:16px}}
 </style></head><body>
 <aside>
-<div class="brand"><svg width="32" height="32" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0B0D11"/><line x1="50" y1="28" x2="28" y2="68" stroke="#3b4252" stroke-width="4"/><line x1="50" y1="28" x2="72" y2="68" stroke="#3b4252" stroke-width="4"/><line x1="28" y1="68" x2="72" y2="68" stroke="#3b4252" stroke-width="4"/><circle cx="50" cy="28" r="10" fill="#22D3EE"/><circle cx="28" cy="68" r="10" fill="#A3E635"/><circle cx="72" cy="68" r="10" fill="#3B82F6"/></svg>SyncDecK</div>
+<div class="brand"><svg width="32" height="32" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#141414"/><path d="M25 80V47a25 25 0 0 1 50 0v33" fill="none" stroke="#F4EFE4" stroke-width="7"/><path d="M37 80V48a13 13 0 0 1 13-13v45z" fill="#FFB000"/><path d="M50 35l17 10v38l-17-3z" fill="#FF6A00"/></svg>SyncDecK</div>
 <nav id="nav"></nav>
 <div class="side-foot"><span class="dotl" id="stDot"></span><span id="stTxt"></span><br><span id="me"></span></div>
 </aside>
@@ -83,6 +93,7 @@ select,input[type=text],input[type=time]{background:var(--card2);color:var(--tx)
 <div class="modal" id="modal"><div><div id="mt"></div><input id="pin" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="000000"><div class="err" id="err"></div>
 <button id="ok">Pair</button> <button class="ghost" id="cancel">Cancel</button></div></div>
 <div class="modal wide" id="bm"><div><div id="bt" style="font-weight:600"></div><div class="list" id="bl"></div><div class="err" id="be"></div><button class="ghost" id="bc">Close</button></div></div>
+<div id="pal"><div><input type="text" id="palq" placeholder="Type a command..."><div id="pall"></div></div></div><div id="stm"></div>
 <script>
 const T="__UI_TOKEN__";const H={"X-UI-Token":T,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);let S=null,cur=null,page="home",remoteId=null,busy=false,lastKey="";
@@ -91,7 +102,9 @@ const pages=[["home","Devices"],["share","Files"],["play","Play"],["control","Co
 async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:H,body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
 function btn(t,fn,c){const b=el("button",c||"",t);b.onclick=fn;return b}
-function applyTheme(){if(!S)return;const m=S.settings.mode;const dark=m=="dark"||(m=="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.mode=dark?"dark":"light";document.documentElement.dataset.accent=S.settings.accent}
+function applyTheme(){if(!S)return;const m=S.settings.mode;const dark=m=="dark"||(m=="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.mode=dark?"dark":"light";document.documentElement.dataset.accent=S.settings.accent;document.documentElement.dataset.pack=getPack()}
+function getPack(){let p="";try{p=localStorage.getItem("pack")||""}catch(e){p=window.pk||""}if(!p){const d=new Date(),k=(d.getMonth()+1)+"-"+d.getDate();if(["2-21","3-26","4-14","12-16"].includes(k))return"festival"}return p==="none"?"":p}
+function setPack(p){window.pk=p;try{localStorage.setItem("pack",p)}catch(e){}applyTheme();render()}
 function go(k){page=k;lastKey="";buildNav();render()}
 function buildNav(){const n=$("nav");n.innerHTML="";pages.forEach(([k,t])=>{const a=el("a",k==page?"on":"",t);a.onclick=()=>go(k);n.appendChild(a)})}
 const paired=()=>(S.online||[]).filter(d=>d.paired);
@@ -243,6 +256,7 @@ function renderSettings(){if(!secEv.length&&!window.secLoaded){window.secLoaded=
 let c=el("div","card");c.appendChild(el("h2","","Look"));let r=el("div","lg");
 [["auto","Auto"],["dark","Dark"],["light","Light"]].forEach(([k,t])=>{const x=el("div","chip"+(st.mode==k?" on":""),t);x.onclick=async()=>{await api("/ui/settings",{mode:k});st.mode=k;applyTheme();render()};r.appendChild(x)});c.appendChild(r);
 r=el("div","lg");r.style.marginTop="12px";r.appendChild(el("span","lbl","Colour"));
+const pr=el("div","lg");pr.style.marginTop="10px";[["none","Classic"],["amoled","AMOLED"],["paper","Paper"],["sunset","Sunset"],["neon","Neon"],["festival","Festival"]].forEach(([k,t])=>{const x=el("div","chip"+((getPack()||"none")==k?" on":""),t);x.onclick=()=>setPack(k);pr.appendChild(x)});c.appendChild(pr);
 [["cyan","#22D3EE"],["green","#22C55E"],["violet","#8B5CF6"],["orange","#F59E0B"],["blue","#3B82F6"]].forEach(([k,col])=>{const x=el("div","sw-c"+(st.accent==k?" on":""));x.style.background=col;x.onclick=async()=>{await api("/ui/settings",{accent:k});st.accent=k;applyTheme();render()};r.appendChild(x)});c.appendChild(r);p.appendChild(c);
 c=el("div","card");c.appendChild(el("h2","","Power"));r=el("div","lg");r.appendChild(toggle(!st.paused,async()=>{await api("/ui/settings",{paused:!st.paused});st.paused=!st.paused;render()}));
 r.appendChild(el("div","",st.paused?"SyncDecK is off. Other devices cannot see or reach this PC.":"SyncDecK is on."));c.appendChild(r);
@@ -271,7 +285,12 @@ let c=el("div","card");c.appendChild(el("h2","","Other devices may"));let r2=el(
 c=el("div","card");c.appendChild(el("h2","","Guest drop link"));c.appendChild(el("div","","Someone without the app can send files to this PC from their browser for 30 minutes."));
 const g=el("div","lg");g.style.marginTop="10px";const out=el("b","");g.appendChild(btn("Make a link",async()=>{const x=await api("/ui/svc",{guest:30});if(x.j&&x.j.url){out.textContent=x.j.url;const q=await api("/ui/qr?t="+encodeURIComponent(x.j.url));if(q.ok){qrBox.innerHTML="";const im=el("img");im.width=200;im.height=200;im.alt="QR code for the guest link";im.src="data:image/svg+xml;utf8,"+encodeURIComponent(q.j.svg);qrBox.appendChild(im);qrBox.appendChild(el("div","lbl","Scan with a phone camera"))}}else out.textContent="Could not make a link"}));g.appendChild(out);c.appendChild(g);const qrBox=el("div");qrBox.style.marginTop="10px";c.appendChild(qrBox);p.appendChild(c)}
 let secEv=[];async function loadSec(){const r=await api("/ui/seclog");if(r.ok&&r.j){secEv=r.j.events||[]}}
-function secCard(p){const c=el("div","card");c.appendChild(el("h2","","Security log"));if(!secEv.length)c.appendChild(el("div","empty","Nothing to report. Blocked pairing tries and denied requests show here."));secEv.slice(0,8).forEach(e=>{const r=el("div","");r.appendChild(el("span","tag",new Date(e.at*1000).toLocaleTimeString()+"  "));r.appendChild(document.createTextNode(e.note));c.appendChild(r)});const b=btn("Refresh",async()=>{await loadSec();render()},"ghost sm");b.style.marginTop="10px";c.appendChild(b);p.appendChild(c)}
+function secCard(p){const c=el("div","card");c.appendChild(el("h2","","Security Center"));
+const all=[...(S.online||[]).filter(d=>d.paired),...(S.offline||[])];const full=all.filter(d=>(d.level||"all")=="all").length;
+c.appendChild(el("div","",all.length+" paired, "+full+" with full control. Set unused devices to View only."));
+all.forEach(d=>{const r=el("div","row");r.appendChild(el("div","n",d.nick||d.name));r.appendChild(btn(({all:"Full",files:"Files",view:"View"})[d.level||"all"],async()=>{const o=["all","files","view"];await api("/ui/peerlevel",{id:d.id,level:o[(o.indexOf(d.level||"all")+1)%3]});await tick();render()},"sm ghost"));c.appendChild(r)});
+const pb=btn("Panic: lock everything",async()=>{if(!confirm("Set every device to View only, stop sharing services and cancel guest links?"))return;await api("/ui/panic",{});await loadSec();await tick();render()},"sm");pb.style.background="var(--bad)";pb.style.margin="10px 0";c.appendChild(pb);
+if(!secEv.length)c.appendChild(el("div","empty","No security events. Blocked pairing tries and denied requests show here."));secEv.slice(0,8).forEach(e=>{const r=el("div","");r.appendChild(el("span","tag",new Date(e.at*1000).toLocaleTimeString()+"  "));r.appendChild(document.createTextNode(e.note));c.appendChild(r)});const b=btn("Refresh",async()=>{await loadSec();render()},"ghost sm");b.style.marginTop="10px";c.appendChild(b);p.appendChild(c)}
 function aboutCard(p){const c=el("div","card");c.appendChild(el("h2","","About and updates"));
 c.appendChild(el("div","","Free, open-source, no cloud. Your devices talk to each other over your own Wi-Fi."));
 const kv=el("div","kv");kv.style.marginTop="14px";[["Version",S.settings.version],["Developer","Hridoy Saha"],["Made with","Claude and GitHub"]].forEach(([a,b])=>{kv.appendChild(el("div","lbl",a));kv.appendChild(el("div","",b))});c.appendChild(kv);
@@ -286,5 +305,19 @@ $("banner").style.display=S.pending?"block":"none";if(S.pending)$("code").textCo
 // Redraw only pages that show live data, so inputs are not reset while you use them.
 const key=page+"|"+(page=="home"?JSON.stringify([S.online,S.offline,S.transfers,S.shares,q?"":Math.floor(Date.now()/5000)]):(page=="control")?paired().map(d=>d.id).join():"");
 if(key!=lastKey){lastKey=key;render()}}finally{busy=false}}
+const mb=b=>b>=1073741824?(b/1073741824).toFixed(2)+" GB":(b/1048576).toFixed(1)+" MB";
+async function statement(){const r=await api("/ui/statement");const days=(r.j&&r.j.days)||{};const x=$("stm");x.innerHTML="";const month=new Date().toLocaleDateString("en-CA").slice(0,7);const keys=Object.keys(days).filter(k=>k.startsWith(month)).sort();let i=0,o=0,f=0;
+x.appendChild(el("h1","","SyncDecK statement "+month));const t=el("table");const row=(v,th)=>{const tr=el("tr");v.forEach(c=>tr.appendChild(el(th?"th":"td","",c)));t.appendChild(tr)};row(["Date","Received","Sent","Files"],1);keys.forEach(k=>{const d=days[k];i+=d.in;o+=d.out;f+=d.files;row([k,mb(d.in),mb(d.out),String(d.files)])});row(["Total",mb(i),mb(o),String(f)],1);
+x.appendChild(el("h2","",mb(i+o)+" moved this month"));x.appendChild(t);x.appendChild(btn("Print or save as PDF",()=>window.print()));x.appendChild(btn("Close",()=>{x.style.display="none"},"ghost"));x.style.display="block"}
+function commands(){const l=pages.map(([k,t])=>["Go to "+t,()=>go(k)]);l.push(["Monthly statement",statement],["Run health check",()=>{go("home");runHealth()}]);
+[["none","Classic"],["amoled","AMOLED"],["paper","Paper"],["sunset","Sunset"],["neon","Neon"],["festival","Festival"]].forEach(([k,t])=>l.push(["Theme: "+t,()=>setPack(k)]));
+paired().forEach(d=>l.push(["Control "+(d.nick||d.name),()=>{remoteId=d.id;go("control")}]));return l}
+let palSel=0,palList=[];
+function palDraw(){const q=$("palq").value.toLowerCase();palList=commands().filter(c=>c[0].toLowerCase().includes(q)).slice(0,9);palSel=Math.min(palSel,Math.max(0,palList.length-1));const b=$("pall");b.innerHTML="";palList.forEach((c,i)=>{const a=el("a",i==palSel?"on":"",c[0]);a.onclick=()=>palRun(i);b.appendChild(a)})}
+function palRun(i){const c=palList[i];$("pal").style.display="none";if(c)c[1]()}
+function palOpen(){$("pal").style.display="flex";$("palq").value="";palSel=0;palDraw();$("palq").focus()}
+addEventListener("keydown",e=>{const open=$("pal").style.display=="flex";if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=="k"){e.preventDefault();open?$("pal").style.display="none":palOpen();return}if(!open)return;if(e.key=="Escape")$("pal").style.display="none";else if(e.key=="ArrowDown"){e.preventDefault();palSel=(palSel+1)%Math.max(1,palList.length);palDraw()}else if(e.key=="ArrowUp"){e.preventDefault();palSel=(palSel+palList.length-1)%Math.max(1,palList.length);palDraw()}else if(e.key=="Enter")palRun(palSel)});
+$("palq").oninput=()=>{palSel=0;palDraw()};$("pal").onclick=e=>{if(e.target.id=="pal")$("pal").style.display="none"};
+const sb=btn("Search  Ctrl+K",palOpen,"ghost sm");document.querySelector("aside").insertBefore(sb,$("nav"));
 buildNav();setInterval(tick,1000);tick();
 </script></body></html>

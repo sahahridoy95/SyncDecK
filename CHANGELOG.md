@@ -2,6 +2,13 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 33
+- New logo (the open door) on the PC app, phone and TV.
+- PC: theme packs, including a festival look on national days.
+- PC: Ctrl+K command search.
+- PC: Security Center with per-device access and a panic lock.
+- PC: monthly transfer statement that prints or saves as PDF.
+
 ## Build 32
 - Security: the PC dashboard refuses other host names (stops a web page from reaching it by DNS rebinding).
 - Security: an update without a matching checksum is never installed, and it downloads into a private folder.
