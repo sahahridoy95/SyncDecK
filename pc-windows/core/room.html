@@ -41,4 +41,8 @@ tick();
 
 // video wall: each screen zooms into its own part of the same picture
 $("wall").onchange=e=>{const at=e.target.value;v.style.transformOrigin=at;v.style.transform=at?"scale(2)":"";v.controls=!at};
+
+// party buttons: buzzer for quizzes (the chat shows who was first), dice and coin
+{const row=document.createElement("div");row.className="row";
+[["\uD83D\uDD14 Buzz",()=>"\uD83D\uDD14 BUZZ!"],["\uD83C\uDFB2 Dice",()=>"\uD83C\uDFB2 rolled "+(1+Math.floor(Math.random()*6))],["\uD83E\uDE99 Coin",()=>"\uD83E\uDE99 "+(Math.random()<.5?"Heads":"Tails")]].forEach(([t,f])=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>post({op:"chat",name:$("who").value||"Guest",text:f()});row.appendChild(b)});$("log").before(row)}
 </script></body></html>

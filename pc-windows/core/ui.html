@@ -433,7 +433,7 @@ function shareCard(){const c=el("div","card");c.appendChild(el("h2","","Share an
 const d=paired().filter(x=>(S.online||[]).some(o=>o.id==x.id));if(!d.length){c.appendChild(el("div","empty","Connect a device first."));return c}
 d.forEach(x=>{const r=el("div","lg");const n=el("span","",kind(x)+" "+(x.nick||x.name));n.style.flex="1";r.appendChild(n);
 r.appendChild(btn("Send",async()=>{const s=shareDraft.trim();if(!s)return toastMsg("Type something first");const link=/^https?:\/\/\S+$/i.test(s);const a=await api("/ui/ctl",{id:x.id,a:link?"open.url":"clip.set",s,url:s});toastMsg(a.ok&&a.j.ok!==false?(link?"Link opened there":"Copied there"):"That device could not take it")},"sm"));
-const fb=btn("File",async()=>{const a=await api("/ui/send",{id:x.id});if(a.ok&&!a.j.cancelled)fly(fb)},"sm ghost");r.appendChild(fb);c.appendChild(r)});return c}
+const fb=btn("File",async()=>{const a=await api("/ui/send",{id:x.id});if(a.ok&&!a.j.cancelled)fly(fb)},"sm ghost");r.appendChild(fb);r.appendChild(btn("Ask for a file",async()=>{const a=await api("/ui/ask",{id:x.id});toastMsg(a.ok?"Upload page opened there":(a.j&&a.j.error)||"Could not ask that device")},"sm ghost"));c.appendChild(r)});return c}
 // floating bar that shows what is moving right now
 function nowPill(){let p=$("now");if(!p){p=el("button","");p.id="now";p.onclick=()=>go("home");document.body.appendChild(p)}const a=(S.transfers||[]).filter(x=>x.status=="active");if(!a.length){p.style.display="none";return}
 const tot=a.reduce((s,x)=>s+(x.total||0),0),done=a.reduce((s,x)=>s+(x.done||0),0),pc=tot?Math.round(done*100/tot):0;p.style.display="block";p.textContent="\u21C5 "+a.length+" moving \u00B7 "+pc+"%";p.style.background="linear-gradient(90deg,var(--ac) "+pc+"%,var(--card2) "+pc+"%)"}

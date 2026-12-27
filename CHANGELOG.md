@@ -2,6 +2,10 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 49
+- PC: ask another device for a file; its upload page opens by itself.
+- Live room: buzzer, dice and coin buttons for party games.
+
 ## Build 48
 - Live room video wall: put 2 or 4 screens side by side, each shows its part of one video.
 

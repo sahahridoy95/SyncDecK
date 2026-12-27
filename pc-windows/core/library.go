@@ -161,6 +161,27 @@ func (a *App) uiPhotoAway(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
+// uiAsk opens an upload page on another device, so its owner can pick a file for this PC.
+func (a *App) uiAsk(w http.ResponseWriter, r *http.Request) {
+	var q struct{ ID string }
+	if r.Method != http.MethodPost || readJSON(r, &q) != nil {
+		writeJSON(w, 400, map[string]any{"ok": false})
+		return
+	}
+	dev, ok := a.onlineDevice(q.ID)
+	if !ok {
+		writeJSON(w, 404, map[string]any{"ok": false, "error": "device is offline"})
+		return
+	}
+	url := "http://" + net.JoinHostPort(localIP().String(), strconv.Itoa(a.HTTPPort)) + "/drop/" + a.newLink("drop", "", 10, 20)
+	out, err := a.postCtl(dev, map[string]any{"a": "open.url", "s": url})
+	if err != nil || out["ok"] == false {
+		writeJSON(w, 502, map[string]any{"ok": false, "error": "that device could not open the page"})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
 // uiOnce makes a download link for one shared file that works a single time.
 func (a *App) uiOnce(w http.ResponseWriter, r *http.Request) {
 	var q struct{ Share, Path string }
