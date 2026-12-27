@@ -2,6 +2,10 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 50
+- PC Library: edit text and lyric files (the old copy is kept).
+- Drawings on empty pages.
+
 ## Build 49
 - PC: ask another device for a file; its upload page opens by itself.
 - Live room: buzzer, dice and coin buttons for party games.

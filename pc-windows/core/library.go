@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/json"
 	"io/fs"
 	"net"
 	"net/http"
@@ -177,6 +178,35 @@ func (a *App) uiAsk(w http.ResponseWriter, r *http.Request) {
 	out, err := a.postCtl(dev, map[string]any{"a": "open.url", "s": url})
 	if err != nil || out["ok"] == false {
 		writeJSON(w, 502, map[string]any{"ok": false, "error": "that device could not open the page"})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// uiSaveText saves an edited text file. The old version stays beside it as .bak.
+func (a *App) uiSaveText(w http.ResponseWriter, r *http.Request) {
+	var q struct{ Share, Path, Text string }
+	if r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&q) != nil {
+		writeJSON(w, 400, map[string]any{"ok": false, "error": "that text is too large"})
+		return
+	}
+	full, err := a.Cfg.resolve(q.Share, q.Path)
+	ext := strings.ToLower(filepath.Ext(full))
+	if fi, e := os.Lstat(full); err != nil || e != nil || !fi.Mode().IsRegular() || fi.Size() > 1<<20 || (ext != ".txt" && ext != ".lrc") {
+		writeJSON(w, 404, map[string]any{"ok": false, "error": "text file not found"})
+		return
+	}
+	old, err := os.ReadFile(full)
+	// Remove first so that a link planted at the backup name is never written through.
+	_ = os.Remove(full + ".bak")
+	if err == nil {
+		err = os.WriteFile(full+".bak", old, 0o600)
+	}
+	if err == nil {
+		err = os.WriteFile(full, []byte(q.Text), 0o600)
+	}
+	if err != nil {
+		writeJSON(w, 500, map[string]any{"ok": false, "error": "could not save"})
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})

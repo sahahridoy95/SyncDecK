@@ -155,6 +155,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/routines", a.authed(a.apiRoutines))
 	mux.HandleFunc("/ui/library", a.local(a.uiLibrary))
 	mux.HandleFunc("/ui/ask", a.local(a.uiAsk))
+	mux.HandleFunc("/ui/savetext", a.local(a.uiSaveText))
 	mux.HandleFunc("/ui/topdf", a.local(a.uiToPDF))
 	mux.HandleFunc("/ui/photoaway", a.local(a.uiPhotoAway))
 	mux.HandleFunc("/ui/media", a.localQuery(a.uiMedia))
