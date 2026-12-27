@@ -2,6 +2,11 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 34
+- Home board: notices, to-dos, shopping list, family calendar and reminders, shared by the PC, phones and TVs.
+- Daily folder backup on the PC that keeps the newest 5 copies.
+- Paste a web link and the PC downloads it.
+
 ## Build 33
 - New logo (the open door) on the PC app, phone and TV.
 - PC: theme packs, including a festival look on national days.

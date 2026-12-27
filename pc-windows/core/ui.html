@@ -98,7 +98,7 @@ select,input[type=text],input[type=time]{background:var(--card2);color:var(--tx)
 const T="__UI_TOKEN__";const H={"X-UI-Token":T,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);let S=null,cur=null,page="home",remoteId=null,busy=false,lastKey="";
 const icon={pc:"PC",phone:"Phone",tv:"TV"};
-const pages=[["home","Devices"],["share","Files"],["play","Play"],["control","Control"],["settings","Settings"]];let sub="remote";
+const pages=[["home","Devices"],["share","Files"],["play","Play"],["control","Control"],["board","Board"],["settings","Settings"]];let sub="remote";
 async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:H,body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
 function btn(t,fn,c){const b=el("button",c||"",t);b.onclick=fn;return b}
@@ -298,7 +298,7 @@ const out=el("div","empty");out.style.marginTop="12px";const bar=el("div","prog"
 const watch=async()=>{for(;;){const r=await api("/ui/update?status=1");const j=r.j||{};bar.style.display="block";fill.style.width=(j.pct||0)+"%";if(j.error){out.textContent="Update failed: "+j.error;bar.style.display="none";return}out.textContent=(j.text||"Downloading")+"  "+(j.pct||0)+"%";if(!j.busy&&(j.pct||0)<100)return;await new Promise(z=>setTimeout(z,500))}};
 const b=btn("Check for updates",async()=>{out.textContent="Checking...";const r=await api("/ui/update");const j=r.j;out.textContent=!j.ok?j.error:(j.newer?"A new version is available.":"You have the latest version.");if(j.ok&&j.newer){const u=btn("Update now",async()=>{u.disabled=true;out.textContent="Starting...";await api("/ui/update?apply=1",{});watch()});u.style.marginTop="10px";c.appendChild(u)}});b.style.marginTop="14px";c.appendChild(b);c.appendChild(out);c.appendChild(bar);p.appendChild(c)}
 
-function render(){if(!S)return;({home:renderHome,control:renderControl,play:renderPlay,share:renderShare,settings:renderSettings})[page]()}
+function render(){if(!S)return;({home:renderHome,control:renderControl,play:renderPlay,share:renderShare,settings:renderSettings,board:renderBoard})[page]()}
 async function tick(){if(busy)return;busy=true;try{const r=await api("/ui/state");if(!r.ok)return;S=r.j;applyTheme();
 $("me").textContent=S.self.name;$("stDot").className="dotl"+(S.settings.active?"":" off");$("stTxt").textContent=S.settings.active?"On":"Off";
 $("banner").style.display=S.pending?"block":"none";if(S.pending)$("code").textContent=S.pending.code.replace(/(\d{3})(\d{3})/,"$1 $2");
@@ -309,6 +309,24 @@ const mb=b=>b>=1073741824?(b/1073741824).toFixed(2)+" GB":(b/1048576).toFixed(1)
 async function statement(){const r=await api("/ui/statement");const days=(r.j&&r.j.days)||{};const x=$("stm");x.innerHTML="";const month=new Date().toLocaleDateString("en-CA").slice(0,7);const keys=Object.keys(days).filter(k=>k.startsWith(month)).sort();let i=0,o=0,f=0;
 x.appendChild(el("h1","","SyncDecK statement "+month));const t=el("table");const row=(v,th)=>{const tr=el("tr");v.forEach(c=>tr.appendChild(el(th?"th":"td","",c)));t.appendChild(tr)};row(["Date","Received","Sent","Files"],1);keys.forEach(k=>{const d=days[k];i+=d.in;o+=d.out;f+=d.files;row([k,mb(d.in),mb(d.out),String(d.files)])});row(["Total",mb(i),mb(o),String(f)],1);
 x.appendChild(el("h2","",mb(i+o)+" moved this month"));x.appendChild(t);x.appendChild(btn("Print or save as PDF",()=>window.print()));x.appendChild(btn("Close",()=>{x.style.display="none"},"ghost"));x.style.display="block"}
+const KINDS=[["note","Notice"],["todo","To-do"],["shop","Shopping"],["event","Calendar"],["remind","Reminder"]];
+let bItems=[],bKind="note",bText="",bAt="",bAsk=0,bMsg="",bkState={},bSeen=new Set();
+async function boardOp(o){const r=await api("/ui/board",o);if(r.ok){bItems=r.j.items||[]}else bMsg=(r.j&&r.j.error)||"Could not save";render()}
+async function loadBoard(){const r=await api("/ui/board");if(r.ok)bItems=r.j.items||[];const k=await api("/ui/backup");if(k.ok)bkState=k.j.state||{}}
+const when=t=>new Date(t*1000).toLocaleString([], {day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+function renderBoard(){if(!bAsk){bAsk=1;loadBoard().then(()=>{if(page=="board")render()})}const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Home board"));
+let c=el("div","card");let r=el("div","lg");KINDS.forEach(([k,t])=>{const x=el("div","chip"+(bKind==k?" on":""),t);x.onclick=()=>{bKind=k;render()};r.appendChild(x)});c.appendChild(r);
+r=el("div","lg");r.style.marginTop="10px";const i=el("input");i.type="text";i.className="srch";i.maxLength=300;i.placeholder="Write here";i.value=bText;i.oninput=()=>bText=i.value;r.appendChild(i);
+let d=null;if(bKind=="event"||bKind=="remind"){d=el("input");d.type="datetime-local";d.value=bAt;d.oninput=()=>bAt=d.value;r.appendChild(d)}
+const add=()=>{if(!bText.trim())return;const at=d&&bAt?Math.floor(new Date(bAt).getTime()/1000):0;if(bKind=="remind"&&!at){bMsg="Pick a date and time for the reminder";render();return}bMsg="";const t=bText;bText="";boardOp({op:"add",kind:bKind,text:t,at:at})};
+i.onkeydown=e=>{if(e.key=="Enter")add()};r.appendChild(btn("Add",add));c.appendChild(r);if(bMsg)c.appendChild(el("div","empty",bMsg));p.appendChild(c);
+const now=Date.now()/1000;KINDS.forEach(([k,t])=>{const l=bItems.filter(x=>x.kind==k).sort((a,b)=>(a.done-b.done)||((a.at||0)-(b.at||0)));if(!l.length)return;const c=el("div","card");c.appendChild(el("h2","",t));l.forEach(x=>{const r=el("div","lg");r.style.marginBottom="6px";const tx=el("span","",x.text);tx.style.flex="1";if(x.done){tx.style.textDecoration="line-through";tx.style.opacity=".5"}r.appendChild(tx);if(x.at)r.appendChild(el("span","tag",(k=="remind"&&!x.done&&x.at<=now?"Due now  ":"")+when(x.at)));r.appendChild(btn(x.done?"Undo":"Done",()=>boardOp({op:"toggle",id:x.id}),"ghost sm"));r.appendChild(btn("Remove",()=>boardOp({op:"del",id:x.id}),"ghost sm"));c.appendChild(r)});p.appendChild(c)});
+if(!bItems.length)p.appendChild(el("div","empty","Nothing on the board yet. Paired phones and TVs see the same list."));
+c=el("div","card");c.appendChild(el("h2","","Daily backup"));c.appendChild(el("div","empty",bkState.dir?bkState.dir+(bkState.last?"  •  last: "+when(bkState.last):"  •  not backed up yet"):"Pick a folder. A new copy is made every day in Downloads\\SyncDecK\\Backups and the newest 5 are kept."));if(bkState.err)c.appendChild(el("div","empty",bkState.err));
+r=el("div","lg");const bk=async op=>{const x=await api("/ui/backup",{op:op});if(x.ok)bkState=x.j.state||{};else bkState.err=(x.j&&x.j.error)||"Failed";render()};r.appendChild(btn("Choose folder",()=>bk("pick")));if(bkState.dir){r.appendChild(btn("Back up now",()=>bk("now"),"ghost"));r.appendChild(btn("Stop backing up",()=>bk("stop"),"ghost"))}c.appendChild(r);p.appendChild(c);
+c=el("div","card");c.appendChild(el("h2","","Download a link on this PC"));r=el("div","lg");const u=el("input");u.type="text";u.className="srch";u.placeholder="https://...";const o=el("div","empty");const g=btn("Download",async()=>{g.disabled=true;o.textContent="Downloading...";const x=await api("/ui/linkget",{url:u.value});o.textContent=x.ok?"Saved: "+x.j.name:((x.j&&x.j.error)||"Failed");g.disabled=false});r.appendChild(u);r.appendChild(g);c.appendChild(r);c.appendChild(o);p.appendChild(c)}
+async function remindCheck(){const r=await api("/ui/board");if(!r.ok)return;const now=Date.now()/1000;for(const x of r.j.items||[])if(x.kind=="remind"&&!x.done&&x.at<=now&&!bSeen.has(x.id)){bSeen.add(x.id);if(!confirm("Reminder: "+x.text+"\n\nPress OK to mark it done."))continue;await api("/ui/board",{op:"toggle",id:x.id})}}
+setInterval(remindCheck,30000);
 function commands(){const l=pages.map(([k,t])=>["Go to "+t,()=>go(k)]);l.push(["Monthly statement",statement],["Run health check",()=>{go("home");runHealth()}]);
 [["none","Classic"],["amoled","AMOLED"],["paper","Paper"],["sunset","Sunset"],["neon","Neon"],["festival","Festival"]].forEach(([k,t])=>l.push(["Theme: "+t,()=>setPack(k)]));
 paired().forEach(d=>l.push(["Control "+(d.nick||d.name),()=>{remoteId=d.id;go("control")}]));return l}

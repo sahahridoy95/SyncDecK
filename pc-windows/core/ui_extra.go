@@ -207,25 +207,42 @@ func (a *App) uiFreeMem(w http.ResponseWriter, r *http.Request) {
 // zipFolder packs a folder into one .zip in the temp folder (symlinks are skipped).
 func zipFolder(dir string) (string, error) {
 	out := filepath.Join(os.TempDir(), filepath.Base(dir)+".zip")
+	if err := zipTo(dir, out, ""); err != nil {
+		return "", err
+	}
+	return out, nil
+}
+
+// zipTo writes dir into the zip file out, leaving out the folder skip.
+func zipTo(dir, out, skip string) error {
 	f, err := os.Create(out)
 	if err != nil {
-		return "", err
+		return err
 	}
 	zw := zip.NewWriter(f)
 	err = filepath.Walk(dir, func(p string, fi os.FileInfo, e error) error {
-		if e != nil || fi.IsDir() || !fi.Mode().IsRegular() {
+		if e != nil {
+			return nil
+		}
+		if fi.IsDir() {
+			if skip != "" && filepath.Clean(p) == filepath.Clean(skip) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !fi.Mode().IsRegular() || p == out {
 			return nil
 		}
 		rel, _ := filepath.Rel(dir, p)
+		src, e := os.Open(p)
+		if e != nil {
+			return nil // a file another program has locked is left out
+		}
+		defer src.Close()
 		w, e := zw.Create(filepath.ToSlash(rel))
 		if e != nil {
 			return e
 		}
-		src, e := os.Open(p)
-		if e != nil {
-			return nil
-		}
-		defer src.Close()
 		_, e = io.Copy(w, src)
 		return e
 	})
@@ -237,9 +254,8 @@ func zipFolder(dir string) (string, error) {
 	}
 	if err != nil {
 		os.Remove(out)
-		return "", err
 	}
-	return out, nil
+	return err
 }
 
 // uiSendZip lets the user pick a folder, packs it into one smaller file and sends that.

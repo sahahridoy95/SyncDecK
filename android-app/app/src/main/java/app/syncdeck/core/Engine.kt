@@ -393,6 +393,26 @@ class Engine private constructor(private val appCtx: Context) {
         }
     }
 
+    /** Reads the PC's home board, or makes one change to it. Call from a background thread. */
+    fun board(dev: Device, change: JSONObject?): JSONObject {
+        if (change == null) return getJson(dev, "/api/board", emptyMap())
+        val c = open(dev, "POST", "/api/board", emptyMap())
+        try {
+            c.readTimeout = 8000
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(change.toString().toByteArray()) }
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
+            val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+            if (code != 200) throw Exception(json.optString("error").ifEmpty { "device refused ($code)" })
+            return json
+        } finally {
+            c.disconnect()
+        }
+    }
+
     /** Pulls one file into Downloads/SyncDecK in the background. */
     fun download(dev: Device, share: String, rel: String, name: String): Transfer {
         val t = newTransfer(name, dev.name, "down", 0)

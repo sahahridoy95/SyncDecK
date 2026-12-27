@@ -49,6 +49,9 @@ type App struct {
 	Sec     *SecLog
 	sleep   sleepTimer
 	guard   *pairGuard
+	Board   *Board
+	backup  backupBox
+	quit    chan struct{}
 
 	inputConn net.PacketConn
 	svc       *Services
@@ -74,6 +77,11 @@ func New(cfg *Config, udpPort, httpPort int) *App {
 		sp = filepath.Join(filepath.Dir(cfg.path), "syncdeck-stats.json")
 	}
 	a.Stats = NewStats(sp)
+	a.Board = &Board{path: boardPath(cfg)}
+	if cfg.path != "" {
+		a.backup.path = filepath.Join(filepath.Dir(cfg.path), "syncdeck-backup.json")
+	}
+	a.backup.load()
 	a.Tr.OnDone = a.Stats.Record
 	a.applyCap()
 	a.Disc.Mute = func() bool { return !a.Active() }
@@ -90,6 +98,8 @@ func (a *App) Start() error {
 	a.srv = &http.Server{Handler: a.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go a.srv.Serve(ln)
 	a.watchPairs()
+	a.quit = make(chan struct{})
+	go a.watchBackup(a.quit)
 	_ = a.StartInputUDP() // trackpad / game pad; the app still works if the port is busy
 	if err := a.Disc.Start(); err != nil {
 		ln.Close()
@@ -99,6 +109,10 @@ func (a *App) Start() error {
 }
 
 func (a *App) Stop() {
+	if a.quit != nil {
+		close(a.quit)
+		a.quit = nil
+	}
 	if a.svc != nil {
 		a.svc.StopAll()
 	}
@@ -125,6 +139,10 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/file", a.authed(a.apiFile))
 	mux.HandleFunc("/api/upload", a.authed(a.apiUpload))
 	mux.HandleFunc("/api/sum", a.authed(a.apiSum))
+	mux.HandleFunc("/api/board", a.authed(a.apiBoard))
+	mux.HandleFunc("/ui/board", a.local(a.uiBoard))
+	mux.HandleFunc("/ui/backup", a.local(a.uiBackup))
+	mux.HandleFunc("/ui/linkget", a.local(a.uiLinkGet))
 	mux.HandleFunc("/s/", a.linkGet)
 	mux.HandleFunc("/drop/", a.linkDrop)
 	mux.HandleFunc("/ui/svc", a.local(a.uiSvc))
