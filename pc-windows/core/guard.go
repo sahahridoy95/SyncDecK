@@ -140,7 +140,7 @@ func levelRank(l string) int {
 // needRank is the lowest level that may call a path.
 func needRank(path string) int {
 	switch {
-	case path == "/api/ctl" || path == "/api/screen" || strings.HasPrefix(path, "/api/game/"):
+	case path == "/api/ctl" || path == "/api/routines" || path == "/api/screen" || strings.HasPrefix(path, "/api/game/"):
 		return 3
 	case path == "/api/upload":
 		return 2

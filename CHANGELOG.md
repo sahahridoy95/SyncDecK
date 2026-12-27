@@ -2,6 +2,10 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 36
+- Routines: one button or automatic actions (time of day, device comes home, low disk space). Phones and TVs can press them.
+- Library on the PC: video wall of your files, photos by month, music player, resumes where you stopped.
+
 ## Build 35
 - Reminders now pop up on connected phones and TVs when they are due.
 - Make a video smaller on the PC.

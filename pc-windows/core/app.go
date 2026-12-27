@@ -37,21 +37,22 @@ type App struct {
 	UDPPort  int
 	HTTPPort int
 
-	pairMu  sync.Mutex
-	pend    *pending
-	uiToken string
-	srv     *http.Server
-	client  *http.Client // short timeout, for small requests
-	stream  *http.Client // no overall timeout, for big files
-	Lim     *Limiter
-	Tr      *Transfers
-	Stats   *Stats
-	Sec     *SecLog
-	sleep   sleepTimer
-	guard   *pairGuard
-	Board   *Board
-	backup  backupBox
-	quit    chan struct{}
+	pairMu   sync.Mutex
+	pend     *pending
+	uiToken  string
+	srv      *http.Server
+	client   *http.Client // short timeout, for small requests
+	stream   *http.Client // no overall timeout, for big files
+	Lim      *Limiter
+	Tr       *Transfers
+	Stats    *Stats
+	Sec      *SecLog
+	sleep    sleepTimer
+	guard    *pairGuard
+	Board    *Board
+	backup   backupBox
+	routines routineBox
+	quit     chan struct{}
 
 	inputConn net.PacketConn
 	svc       *Services
@@ -82,6 +83,8 @@ func New(cfg *Config, udpPort, httpPort int) *App {
 		a.backup.path = filepath.Join(filepath.Dir(cfg.path), "syncdeck-backup.json")
 	}
 	a.backup.load()
+	a.routines.path = routinePath(cfg)
+	a.routines.load()
 	a.Tr.OnDone = a.Stats.Record
 	a.applyCap()
 	a.Disc.Mute = func() bool { return !a.Active() }
@@ -101,6 +104,7 @@ func (a *App) Start() error {
 	a.quit = make(chan struct{})
 	go a.watchBackup(a.quit)
 	go a.watchReminders(a.quit)
+	go a.watchRoutines(a.quit)
 	_ = a.StartInputUDP() // trackpad / game pad; the app still works if the port is busy
 	if err := a.Disc.Start(); err != nil {
 		ln.Close()
@@ -143,6 +147,10 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/board", a.authed(a.apiBoard))
 	mux.HandleFunc("/ui/board", a.local(a.uiBoard))
 	mux.HandleFunc("/ui/backup", a.local(a.uiBackup))
+	mux.HandleFunc("/ui/routines", a.local(a.uiRoutines))
+	mux.HandleFunc("/api/routines", a.authed(a.apiRoutines))
+	mux.HandleFunc("/ui/library", a.local(a.uiLibrary))
+	mux.HandleFunc("/ui/media", a.localQuery(a.uiMedia))
 	mux.HandleFunc("/ui/compress", a.local(a.uiCompress))
 	mux.HandleFunc("/ui/linkget", a.local(a.uiLinkGet))
 	mux.HandleFunc("/s/", a.linkGet)

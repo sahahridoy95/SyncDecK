@@ -34,6 +34,16 @@ func (a *App) local(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// localQuery is local() for picture and player tags, which carry the token in the address.
+func (a *App) localQuery(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if t := r.URL.Query().Get("t"); t != "" && r.Method == http.MethodGet {
+			r.Header.Set("X-UI-Token", t)
+		}
+		a.local(h)(w, r)
+	}
+}
+
 func (a *App) index(w http.ResponseWriter, r *http.Request) {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	if ip := net.ParseIP(host); r.URL.Path != "/" || ip == nil || !ip.IsLoopback() || !localHost(r.Host) {

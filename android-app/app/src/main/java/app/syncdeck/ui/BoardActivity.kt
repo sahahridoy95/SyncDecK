@@ -15,12 +15,13 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/** The family board kept on the PC: notices, calendar and reminders. */
+/** Also shows the routine buttons when opened with mode=routines. The family board kept on the PC: notices, calendar and reminders. */
 class BoardActivity : Activity() {
     private lateinit var kit: Kit
     private lateinit var engine: Engine
     private lateinit var list: LinearLayout
     private var devId = ""
+    private var routines = false
     private val kinds = listOf("note" to "Notice", "event" to "Calendar", "remind" to "Reminder")
 
     override fun onCreate(s: Bundle?) {
@@ -28,8 +29,9 @@ class BoardActivity : Activity() {
         kit = Kit.of(this)
         engine = Engine.get(this)
         devId = intent.getStringExtra("id") ?: ""
-        val (sv, col) = kit.page("Home board", intent.getStringExtra("name") ?: "")
-        col.addView(kit.button("Add something", true) { askKind() }, kit.lp(12, 4))
+        routines = intent.getStringExtra("mode") == "routines"
+        val (sv, col) = kit.page(if (routines) "Routines" else "Home board", intent.getStringExtra("name") ?: "")
+        if (!routines) col.addView(kit.button("Add something", true) { askKind() }, kit.lp(12, 4))
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(list)
         setContentView(sv)
@@ -46,7 +48,7 @@ class BoardActivity : Activity() {
         val d = engine.discovery.find(devId) ?: return toast("The PC is offline")
         Thread {
             try {
-                val r = engine.board(d, change)
+                val r = engine.board(d, change, if (routines) "/api/routines" else "/api/board")
                 runOnUiThread { show(r) }
             } catch (e: Exception) {
                 runOnUiThread { toast(e.message ?: "Could not reach the PC") }
@@ -58,6 +60,14 @@ class BoardActivity : Activity() {
         list.removeAllViews()
         val a = r.optJSONArray("items") ?: return
         val items = (0 until a.length()).map { a.getJSONObject(it) }
+        if (routines) {
+            if (items.isEmpty()) list.addView(kit.text("Make routines on the PC first.", 14f, Theme.MUTED), kit.lp(12))
+            for (x in items) list.addView(kit.button(x.optString("name")) {
+                load(JSONObject().put("run", x.optString("id")))
+                toast("Started " + x.optString("name"))
+            }, kit.lp(8))
+            return
+        }
         if (items.isEmpty()) list.addView(kit.text("Nothing on the board yet.", 14f, Theme.MUTED), kit.lp(12))
         val fmt = SimpleDateFormat("d MMM, h:mm a", Locale.getDefault())
         for ((kind, title) in kinds) {

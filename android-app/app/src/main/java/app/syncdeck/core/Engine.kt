@@ -394,9 +394,9 @@ class Engine private constructor(private val appCtx: Context) {
     }
 
     /** Reads the PC's home board, or makes one change to it. Call from a background thread. */
-    fun board(dev: Device, change: JSONObject?): JSONObject {
-        if (change == null) return getJson(dev, "/api/board", emptyMap())
-        val c = open(dev, "POST", "/api/board", emptyMap())
+    fun board(dev: Device, change: JSONObject?, path: String = "/api/board"): JSONObject {
+        if (change == null) return getJson(dev, path, emptyMap())
+        val c = open(dev, "POST", path, emptyMap())
         try {
             c.readTimeout = 8000
             c.doOutput = true

@@ -78,6 +78,7 @@ class DeviceActivity : Activity() {
             add("gear", "Test controls") { testControls() }
             if (devType == "pc" || devType == "phone") add("swap", "Open link") { askLink() }
             if (devType == "pc") add("power", "Sleep timer") { askSleep() }
+            if (devType == "pc") add("play", "Routines") { startActivity(Intent(this, BoardActivity::class.java).putExtra("id", devId).putExtra("name", devName).putExtra("mode", "routines")) }
             if (devType == "pc") add("home", "Home board") { startActivity(Intent(this, BoardActivity::class.java).putExtra("id", devId).putExtra("name", devName)) }
             add("screen", "Watch screen") { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", devId)) }
             val canGame = caps?.optBoolean("canGame", false) ?: false
