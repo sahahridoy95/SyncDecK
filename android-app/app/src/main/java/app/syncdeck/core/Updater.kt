@@ -64,7 +64,7 @@ object Updater {
                 if (code == 416) { ok = true; break } // already complete
                 if (code != 200 && code != 206) continue
                 val append = code == 206 && have > 0
-                val total = c.contentLengthLong.let { if (it > 0) it + (if (append) have else 0L) else 0L }
+                val total = (c.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L).let { if (it > 0) it + (if (append) have else 0L) else 0L }
                 var got = if (append) have else 0L
                 var last = -1
                 c.inputStream.use { inp ->
