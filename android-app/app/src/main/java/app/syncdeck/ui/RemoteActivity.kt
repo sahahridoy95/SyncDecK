@@ -82,7 +82,7 @@ class RemoteActivity : Activity() {
     private fun show(g: Int) {
         group = g
         tabs.removeAllViews()
-        val names = listOf("Pad", "Keys", "Media", "Apps", "Power")
+        val names = listOf("Touch", "Keys", "Media", "Apps", "Power")
         for ((i, n) in names.withIndex()) {
             if (i == 0 && !(isPc && !Kit.isTv)) continue
             tabs.addView(kit.chip(n, i == g) { show(i) }, kit.weight(2, 2))

@@ -196,16 +196,6 @@ top.appendChild(btn("Stop",()=>{img.removeAttribute("src")},"ghost"));top.append
 const h=el("div","empty","The other device must be sharing its screen (a phone asks you to allow it first).");h.style.margin="10px 0";p.appendChild(h);p.appendChild(img)}
 
 const padBtns=[["a","A / Cross"],["b","B / Circle"],["x","X / Square"],["y","Y / Triangle"],["lb","LB / L1"],["rb","RB / R1"],["lt","LT / L2"],["rt","RT / R2"],["back","Back / Select"],["start","Start"],["ls","L stick press"],["rs","R stick press"],["up","D-pad up"],["down","D-pad down"],["left","D-pad left"],["right","D-pad right"],["lu","Left stick up"],["ld","Left stick down"],["ll","Left stick left"],["lr","Left stick right"]];
-const defPad={a:"space",b:"e",x:"r",y:"q",lb:"shift",rb:"f",lt:"rmouse",rt:"lmouse",back:"tab",start:"esc",ls:"ctrl",rs:"v",up:"up",down:"down",left:"left",right:"right",lu:"w",ld:"s",ll:"a",lr:"d"};
-function padCard(p){const c=el("div","card");c.appendChild(el("h2","","Game keys"));
-c.appendChild(el("div","empty","When a phone or TV is used as a game pad, its buttons press these keys on this PC. Use key names like w, space, ctrl, up, lmouse, rmouse, f5."));
-const kv=el("div","kv");kv.style.marginTop="10px";const m=Object.assign({},defPad,S.settings.padKeys||{});const inputs={};
-padBtns.forEach(([k,t])=>{kv.appendChild(el("div","lbl",t));const i=el("input");i.type="text";i.value=m[k];inputs[k]=i;kv.appendChild(i)});c.appendChild(kv);
-const r=el("div","lg");r.style.marginTop="12px";r.appendChild(btn("Save",async()=>{const o={};for(const k in inputs)o[k]=inputs[k].value.trim();await api("/ui/settings",{padKeys:o})}));
-r.appendChild(btn("Reset",async()=>{await api("/ui/settings",{padKeys:{}});S.settings.padKeys={};render()},"ghost"));r.appendChild(btn("Share layout",()=>{const o={};for(const k in inputs)o[k]=inputs[k].value.trim();const l=el("a");l.href="data:application/json,"+encodeURIComponent(JSON.stringify(o));l.download="syncdeck-game-keys.json";l.click()},"ghost"));
-r.appendChild(btn("Load layout",()=>{const f=el("input");f.type="file";f.accept=".json";f.onchange=async()=>{try{const d=JSON.parse(await f.files[0].text());let n=0;for(const k in inputs)if(typeof d[k]=="string"&&d[k].length<20){inputs[k].value=d[k];n++}toastMsg(n?"Loaded. Press Save to keep it":"No keys in that file")}catch(e){toastMsg("That is not a layout file")}};f.click()},"ghost"));
-c.appendChild(r);p.appendChild(c)}
-
 function toggle(on,fn){const s=el("div","sw"+(on?" on":""));s.appendChild(el("i"));s.onclick=fn;return s}
 function renderSettings(){if(!secEv.length&&!window.secLoaded){window.secLoaded=1;loadSec().then(()=>{if(page=="settings")render()})}const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Settings"));const st=S.settings;
 let c=el("div","card");c.appendChild(el("h2","","Theme"));let r=el("div","lg");
@@ -217,7 +207,7 @@ r=el("div","lg");r.style.marginTop="14px";r.appendChild(toggle(st.schedOn,async(
 const f=el("input");f.type="time";f.value=st.schedFrom;f.onchange=()=>api("/ui/settings",{schedFrom:f.value});const t=el("input");t.type="time";t.value=st.schedTo;t.onchange=()=>api("/ui/settings",{schedTo:t.value});
 r.appendChild(f);r.appendChild(el("span","","and"));r.appendChild(t);c.appendChild(r);p.appendChild(c);
 c=el("div","card");c.appendChild(el("h2","","Transfers"));r=el("div","lg");r.appendChild(el("span","lbl","Speed limit"));const sc=el("select");[["auto","Safe / Auto"],["10","10 MB/s"],["25","25 MB/s"],["unlimited","Unlimited"]].forEach(([k,t])=>{const o=el("option","",t);o.value=k;sc.appendChild(o)});sc.value=S.speedCap;sc.onchange=()=>api("/ui/speed",{cap:sc.value});r.appendChild(sc);c.appendChild(r);p.appendChild(c);
-if(S.autostart.supported){c=el("div","card");c.appendChild(el("h2","","Windows"));r=el("div","lg");r.appendChild(toggle(S.autostart.enabled,async()=>{await api("/ui/autostart",{on:!S.autostart.enabled});S.autostart.enabled=!S.autostart.enabled;render()}));r.appendChild(el("div","","Start with Windows"));c.appendChild(r);p.appendChild(c)}padCard(p);secCard(p);aboutCard(p)}
+if(S.autostart.supported){c=el("div","card");c.appendChild(el("h2","","Windows"));r=el("div","lg");r.appendChild(toggle(S.autostart.enabled,async()=>{await api("/ui/autostart",{on:!S.autostart.enabled});S.autostart.enabled=!S.autostart.enabled;render()}));r.appendChild(el("div","","Start with Windows"));c.appendChild(r);p.appendChild(c)}secCard(p);aboutCard(p)}
 
 async function renderShare(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Files"));
 const f=el("div","card");f.appendChild(el("h2","","Folders this PC shares"));

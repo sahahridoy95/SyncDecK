@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// UDPInputPort carries fast, small packets: trackpad moves, scroll and game pad state.
+// UDPInputPort carries fast, small packets: trackpad moves and scroll.
 const UDPInputPort = 45457
 
 // AppEntry is something the remote can launch on this PC.
@@ -266,7 +266,7 @@ func (a *App) apiScreen(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ---------- UDP: trackpad and game pad ----------
+// ---------- UDP: trackpad ----------
 
 // Packets are text: "pid|token|kind|a|b|c...". Unknown or unpaired senders are ignored.
 func (a *App) StartInputUDP() error {
@@ -275,21 +275,20 @@ func (a *App) StartInputUDP() error {
 		return err
 	}
 	go func() {
-		pad := &padState{}
 		buf := make([]byte, 512)
 		for {
 			n, _, err := pc.ReadFrom(buf)
 			if err != nil {
 				return
 			}
-			a.handleInput(string(buf[:n]), pad)
+			a.handleInput(string(buf[:n]))
 		}
 	}()
 	a.inputConn = pc
 	return nil
 }
 
-func (a *App) handleInput(pkt string, pad *padState) {
+func (a *App) handleInput(pkt string) {
 	p := strings.Split(pkt, "|")
 	if len(p) < 4 || !a.Active() || !a.Cfg.CheckToken(p[0], p[1]) || a.Cfg.PeerLevel(p[0]) != LevelAll {
 		return
@@ -306,74 +305,5 @@ func (a *App) handleInput(pkt string, pad *padState) {
 		osMouseMove(num(3), num(4))
 	case "s":
 		osScroll(num(3))
-	case "pad":
-		a.Cfg.mu.Lock()
-		keys := a.Cfg.PadKeys
-		a.Cfg.mu.Unlock()
-		pad.apply(p[3:], keys)
-	}
-}
-
-// ---------- game pad -> keys ----------
-
-// Logical pad buttons. The phone sends which are down as a list of names.
-var padDefault = map[string]string{
-	"a": "space", "b": "e", "x": "r", "y": "q",
-	"lb": "shift", "rb": "f", "lt": "rmouse", "rt": "lmouse",
-	"back": "tab", "start": "esc", "ls": "ctrl", "rs": "v",
-	"up": "up", "down": "down", "left": "left", "right": "right",
-	"lu": "w", "ld": "s", "ll": "a", "lr": "d",
-}
-
-type padState struct{ down map[string]bool }
-
-// apply: fields are "btn,btn,..." (held logical buttons) plus right-stick dx,dy for mouse look.
-func (ps *padState) apply(f []string, keys map[string]string) {
-	if ps.down == nil {
-		ps.down = map[string]bool{}
-	}
-	now := map[string]bool{}
-	if len(f) > 0 && f[0] != "" {
-		for _, b := range strings.Split(f[0], ",") {
-			now[b] = true
-		}
-	}
-	keyOf := func(b string) string {
-		if k, ok := keys[b]; ok && k != "" {
-			return k
-		}
-		return padDefault[b]
-	}
-	press := func(b string, d bool) {
-		k := keyOf(b)
-		if k == "" {
-			return
-		}
-		switch k {
-		case "lmouse":
-			osMouseButton("l", d)
-		case "rmouse":
-			osMouseButton("r", d)
-		default:
-			osKey(k, d)
-		}
-	}
-	for b := range now {
-		if !ps.down[b] {
-			press(b, true)
-		}
-	}
-	for b := range ps.down {
-		if !now[b] {
-			press(b, false)
-		}
-	}
-	ps.down = now
-	if len(f) >= 3 {
-		dx, _ := strconv.Atoi(f[1])
-		dy, _ := strconv.Atoi(f[2])
-		if dx != 0 || dy != 0 {
-			osMouseMove(dx, dy)
-		}
 	}
 }

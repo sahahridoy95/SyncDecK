@@ -20,13 +20,12 @@ const (
 
 func (a *App) uiSettings(w http.ResponseWriter, r *http.Request) {
 	var q struct {
-		Mode      *string            `json:"mode"`
-		Accent    *string            `json:"accent"`
-		Paused    *bool              `json:"paused"`
-		SchedOn   *bool              `json:"schedOn"`
-		SchedFrom *string            `json:"schedFrom"`
-		SchedTo   *string            `json:"schedTo"`
-		PadKeys   *map[string]string `json:"padKeys"`
+		Mode      *string `json:"mode"`
+		Accent    *string `json:"accent"`
+		Paused    *bool   `json:"paused"`
+		SchedOn   *bool   `json:"schedOn"`
+		SchedFrom *string `json:"schedFrom"`
+		SchedTo   *string `json:"schedTo"`
 	}
 	if readJSON(r, &q) != nil {
 		writeJSON(w, 400, map[string]any{"ok": false})
@@ -55,14 +54,6 @@ func (a *App) uiSettings(w http.ResponseWriter, r *http.Request) {
 		if q.SchedTo != nil {
 			if _, ok := parseHM(*q.SchedTo); ok {
 				c.SchedTo = *q.SchedTo
-			}
-		}
-		if q.PadKeys != nil {
-			c.PadKeys = map[string]string{}
-			for k, v := range *q.PadKeys {
-				if _, known := padDefault[k]; known && len(v) < 12 {
-					c.PadKeys[k] = strings.ToLower(v)
-				}
 			}
 		}
 	})

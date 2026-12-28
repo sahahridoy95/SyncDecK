@@ -93,7 +93,7 @@ func (a *App) Start() error {
 	a.watchPairs()
 	_ = os.RemoveAll(dropDir()) // files left from the last run
 	a.quit = make(chan struct{})
-	_ = a.StartInputUDP() // trackpad / game pad; the app still works if the port is busy
+	_ = a.StartInputUDP() // trackpad; the app still works if the port is busy
 	if err := a.Disc.Start(); err != nil {
 		ln.Close()
 		return err

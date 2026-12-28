@@ -51,9 +51,6 @@
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".ui.ScreenShareActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <activity android:name=".ui.GamepadActivity" android:exported="false"
-            android:screenOrientation="sensorLandscape"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <activity
             android:name=".ui.BrowserActivity"

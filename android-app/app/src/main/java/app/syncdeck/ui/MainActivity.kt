@@ -217,7 +217,6 @@ class MainActivity : Activity() {
                 val l = ArrayList<Pair<String, () -> Unit>>()
                 l.add("Remote" to { startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", d.id)) })
                 l.add("Watch screen" to { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", d.id)) })
-                if (d.type == "pc" && !Kit.isTv) l.add("Game pad" to { startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", d.id)) })
                 if (d.type != "pc") l.add("Ring" to { startActivity(Intent(this, DeviceActivity::class.java).putExtra("id", d.id).putExtra("do", "ring")) })
                 l
             }

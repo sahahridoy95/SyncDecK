@@ -321,7 +321,7 @@ class Engine private constructor(private val appCtx: Context) {
 
     private var udpSock: java.net.DatagramSocket? = null
 
-    /** Fast small packets (trackpad, game pad) over UDP. */
+    /** Fast small packets (trackpad) over UDP. */
     @Synchronized
     fun udp(dev: Device, kind: String, vararg f: Any) {
         try {

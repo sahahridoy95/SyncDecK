@@ -95,7 +95,7 @@ func (a *App) uiState(w http.ResponseWriter, r *http.Request) {
 		"shares":    a.Cfg.ShareList(),
 		"transfers": a.Tr.List(),
 		"settings": map[string]any{"mode": a.Cfg.Mode, "accent": a.Cfg.Accent, "paused": a.Cfg.Paused, "schedOn": a.Cfg.SchedOn,
-			"schedFrom": a.Cfg.SchedFrom, "schedTo": a.Cfg.SchedTo, "padKeys": a.Cfg.PadKeys, "active": a.Active(), "version": Version},
+			"schedFrom": a.Cfg.SchedFrom, "schedTo": a.Cfg.SchedTo, "active": a.Active(), "version": Version},
 		"sys":       ReadSysInfo(),
 		"stats":     a.Stats.Summary(),
 		"newBuild":  availableBuild(),

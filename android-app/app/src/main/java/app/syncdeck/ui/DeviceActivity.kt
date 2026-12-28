@@ -85,8 +85,6 @@ class DeviceActivity : Activity() {
             if (devType == "pc" || devType == "phone") add("swap", "Open link") { askLink() }
             if (devType == "pc") add("power", "Sleep timer") { askSleep() }
             add("screen", "Watch screen") { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", devId)) }
-            val hasPad = !Kit.isTv && devType == "pc"
-            if (hasPad) add("pad", "Game pad") { startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", devId)) }
             if (devType == "phone") add("bell", "Find phone") { send(JSONObject().put("a", "ring")) }
             else if (devType != "pc") add("bell", "Ring") { send(JSONObject().put("a", "ring")) }
         }

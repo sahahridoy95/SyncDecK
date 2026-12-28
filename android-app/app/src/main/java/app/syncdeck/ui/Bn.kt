@@ -6,7 +6,7 @@ object Bn {
 
     private val m = mapOf(
         "Home" to "হোম", "Transfers" to "ট্রান্সফার", "Settings" to "সেটিংস", "Files" to "ফাইল", "Remote" to "রিমোট",
-        "Watch screen" to "স্ক্রিন দেখুন", "Game pad" to "গেমপ্যাড", "Ring" to "বাজান", "Share screen" to "স্ক্রিন শেয়ার",
+        "Watch screen" to "স্ক্রিন দেখুন", "Ring" to "বাজান", "Share screen" to "স্ক্রিন শেয়ার",
         "Pause all" to "সব থামান", "Mute all" to "সব মিউট", "On this Wi-Fi" to "এই ওয়াই-ফাইয়ে",
         "Open SyncDecK on another device on this Wi-Fi." to "এই ওয়াই-ফাইয়ের আরেকটি ডিভাইসে SyncDecK খুলুন।",
         "No transfers yet." to "এখনো কোনো ট্রান্সফার নেই।", "Pad" to "প্যাড", "Keys" to "কী", "Media" to "মিডিয়া", "Apps" to "অ্যাপ",

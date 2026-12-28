@@ -37,12 +37,6 @@ class IconView(ctx: Context, private val kind: String, private val color: Int) :
                 }
                 c.drawPath(path, p)
             }
-            "pad" -> {
-                rr(c, 2f, 7f, 22f, 17f, 5f)
-                c.drawLine(7f, 10f, 7f, 14f, p); c.drawLine(5f, 12f, 9f, 12f, p)
-                p.style = Paint.Style.FILL
-                c.drawCircle(15.5f, 11f, 1.1f, p); c.drawCircle(18f, 13f, 1.1f, p)
-            }
             "gear" -> {
                 c.drawCircle(12f, 12f, 3f, p); c.drawCircle(12f, 12f, 7f, p)
                 for (i in 0 until 8) {

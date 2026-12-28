@@ -120,24 +120,6 @@ class Config(ctx: Context) {
         get() = sp.getString("schedTo", "07:00") ?: "07:00"
         set(v) { sp.edit().putString("schedTo", v).apply() }
 
-    /** Game pad layout and the custom button mapping per layout (control id -> logical button). */
-    var padLayout: String
-        get() = sp.getString("padLayout", "xbox") ?: "xbox"
-        set(v) { sp.edit().putString("padLayout", v).apply() }
-    fun padMap(layout: String): Map<String, String> {
-        val out = HashMap<String, String>()
-        try {
-            val o = JSONObject(sp.getString("padmap_$layout", "{}") ?: "{}")
-            for (k in o.keys()) out[k] = o.getString(k)
-        } catch (_: Exception) {
-        }
-        return out
-    }
-    fun setPadMap(layout: String, m: Map<String, String>) {
-        val o = JSONObject()
-        for ((k, v) in m) o.put(k, v)
-        sp.edit().putString("padmap_$layout", o.toString()).apply()
-    }
 
     private fun minutes(s: String): Int {
         val p = s.split(":")
