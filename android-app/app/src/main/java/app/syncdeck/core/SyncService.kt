@@ -61,7 +61,6 @@ class SyncService : Service() {
                 .apply { setReferenceCounted(false); acquire() }
         }
         val eng = Engine.get(this)
-        }
         eng.onPairShown = { code, name -> showPairNotification(code, name) }
         eng.touch()
         eng.start()

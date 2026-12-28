@@ -98,6 +98,7 @@ func (a *App) uiState(w http.ResponseWriter, r *http.Request) {
 			"schedFrom": a.Cfg.SchedFrom, "schedTo": a.Cfg.SchedTo, "padKeys": a.Cfg.PadKeys, "active": a.Active(), "version": Version},
 		"sys":       ReadSysInfo(),
 		"stats":     a.Stats.Summary(),
+		"newBuild":  availableBuild(),
 		"autostart": map[string]any{"supported": AutostartSupported(), "enabled": AutostartEnabled()},
 	}
 	if code, from, ok := a.PendingCode(); ok {

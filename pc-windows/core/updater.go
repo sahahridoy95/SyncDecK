@@ -76,6 +76,31 @@ func (i latestInfo) newer() bool {
 	return i.OK && curBuild() > 0 && i.Build > curBuild() && i.Asset != ""
 }
 
+var seenUpdate struct {
+	sync.Mutex
+	build int
+}
+
+// availableBuild is the newer build found by the background check, or 0.
+func availableBuild() int {
+	seenUpdate.Lock()
+	defer seenUpdate.Unlock()
+	return seenUpdate.build
+}
+
+func lookForUpdate() latestInfo {
+	info := latest()
+	if info.OK {
+		seenUpdate.Lock()
+		seenUpdate.build = 0
+		if info.newer() {
+			seenUpdate.build = info.Build
+		}
+		seenUpdate.Unlock()
+	}
+	return info
+}
+
 // uiUpdate: GET tells if a newer version exists; POST ?apply=1 downloads it and installs it silently.
 func (a *App) uiUpdate(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("status") == "1" {
@@ -84,7 +109,7 @@ func (a *App) uiUpdate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true, "busy": updState.Busy, "pct": updState.Pct, "text": updState.Text, "error": updState.Error})
 		return
 	}
-	info := latest()
+	info := lookForUpdate()
 	if !info.OK {
 		writeJSON(w, 200, map[string]any{"ok": false, "error": info.Err})
 		return
@@ -155,18 +180,26 @@ func (a *App) applyUpdate(info latestInfo) error {
 	return osRunInstaller(path)
 }
 
-// StartUpdater installs a newer version once at start-up (never twice for the same build, so it cannot loop).
+// StartUpdater looks for a newer version soon after start and then every few hours. At start-up it
+// also installs it (never twice for the same build, so it cannot loop); later it only shows a button.
 func (a *App) StartUpdater() {
 	go func() {
 		time.Sleep(25 * time.Second)
-		info := latest()
-		if !info.newer() || a.Cfg.LastAutoBuild() == info.Build {
-			return
+		info := lookForUpdate()
+		if info.newer() && a.Cfg.LastAutoBuild() != info.Build {
+			_ = a.Cfg.Update(func(c *Config) { c.AutoBuild = info.Build })
+			if a.applyUpdate(info) == nil {
+				time.Sleep(time.Second)
+				os.Exit(0)
+			}
 		}
-		_ = a.Cfg.Update(func(c *Config) { c.AutoBuild = info.Build })
-		if a.applyUpdate(info) == nil {
-			time.Sleep(time.Second)
-			os.Exit(0)
+		for {
+			wait := 3 * time.Hour
+			if !info.OK {
+				wait = 10 * time.Minute // no internet yet
+			}
+			time.Sleep(wait)
+			info = lookForUpdate()
 		}
 	}()
 }

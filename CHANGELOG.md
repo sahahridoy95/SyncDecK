@@ -3,6 +3,8 @@
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
 ## Lighter app
+- Calmer PC home page: no empty counters, one colour per theme, menu stays on narrow windows.
+- Update is offered on the home page; phone and TV check every time the app is opened.
 - Removed: Easy, Play (PC games), Board, Routines, Library, Live room, Draw, FTP, WebDAV and DLNA, plus charts, cleaner, health card, daily backup and voice features.
 - PC: fixed high CPU use (a Windows command was started every second).
 - Update check no longer uses the GitHub API, so it does not run into its hourly limit.

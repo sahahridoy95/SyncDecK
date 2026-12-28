@@ -54,6 +54,7 @@ class MainActivity : Activity() {
     private var heroTitle: TextView? = null
     private var heroSub: TextView? = null
     private var updateInfo: Updater.Info? = null
+    private var lastUpdateCheck = 0L
 
     private val tick = object : Runnable {
         override fun run() {
@@ -143,15 +144,16 @@ class MainActivity : Activity() {
         checkForUpdate()
     }
 
-    /** Looks for a newer version at most every 6 hours, quietly in the background. */
+    /** Looks for a newer version each time the app is opened (at most every 15 minutes while it stays in memory). */
     private fun checkForUpdate() {
-        val prefs = getSharedPreferences("upd", MODE_PRIVATE)
-        if (System.currentTimeMillis() - prefs.getLong("last", 0L) < 6 * 3600_000L && updateInfo == null) return
         if (updateInfo != null) { showUpdate(); return }
-        prefs.edit().putLong("last", System.currentTimeMillis()).apply()
+        if (System.currentTimeMillis() - lastUpdateCheck < 15 * 60_000L) return
+        lastUpdateCheck = System.currentTimeMillis()
         Thread {
             val i = Updater.fetch()
-            if (Updater.isNewer(i)) runOnUiThread { updateInfo = i; showUpdate() }
+            // no answer: try again the next time the screen comes back
+            if (i == null) lastUpdateCheck = 0L
+            else if (Updater.isNewer(i)) runOnUiThread { updateInfo = i; showUpdate() }
         }.start()
     }
 
