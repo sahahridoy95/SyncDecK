@@ -2,7 +2,7 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
-## Build 55
+## Build 56
 - Smaller downloads: one APK per processor type. In-app updates choose the right one.
 
 ## Build 54
