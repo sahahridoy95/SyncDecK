@@ -274,7 +274,9 @@ c.appendChild(el("div","empty","When a phone or TV is used as a game pad, its bu
 const kv=el("div","kv");kv.style.marginTop="10px";const m=Object.assign({},defPad,S.settings.padKeys||{});const inputs={};
 padBtns.forEach(([k,t])=>{kv.appendChild(el("div","lbl",t));const i=el("input");i.type="text";i.value=m[k];inputs[k]=i;kv.appendChild(i)});c.appendChild(kv);
 const r=el("div","lg");r.style.marginTop="12px";r.appendChild(btn("Save",async()=>{const o={};for(const k in inputs)o[k]=inputs[k].value.trim();await api("/ui/settings",{padKeys:o})}));
-r.appendChild(btn("Reset",async()=>{await api("/ui/settings",{padKeys:{}});S.settings.padKeys={};render()},"ghost"));c.appendChild(r);p.appendChild(c)}
+r.appendChild(btn("Reset",async()=>{await api("/ui/settings",{padKeys:{}});S.settings.padKeys={};render()},"ghost"));r.appendChild(btn("Share layout",()=>{const o={};for(const k in inputs)o[k]=inputs[k].value.trim();const l=el("a");l.href="data:application/json,"+encodeURIComponent(JSON.stringify(o));l.download="syncdeck-game-keys.json";l.click()},"ghost"));
+r.appendChild(btn("Load layout",()=>{const f=el("input");f.type="file";f.accept=".json";f.onchange=async()=>{try{const d=JSON.parse(await f.files[0].text());let n=0;for(const k in inputs)if(typeof d[k]=="string"&&d[k].length<20){inputs[k].value=d[k];n++}toastMsg(n?"Loaded. Press Save to keep it":"No keys in that file")}catch(e){toastMsg("That is not a layout file")}};f.click()},"ghost"));
+c.appendChild(r);p.appendChild(c)}
 
 function toggle(on,fn){const s=el("div","sw"+(on?" on":""));s.appendChild(el("i"));s.onclick=fn;return s}
 function renderSettings(){if(!secEv.length&&!window.secLoaded){window.secLoaded=1;loadSec().then(()=>{if(page=="settings")render()})}const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Settings"));const st=S.settings;

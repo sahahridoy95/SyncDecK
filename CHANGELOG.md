@@ -2,6 +2,11 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 54
+- A PC can now ring and show a message (routines and reminders reach PCs too).
+- Slide buttons appear only when controlling a PC.
+- Games you play most come first. Game key layouts can be shared as a file.
+
 ## Build 53
 - Phone: play buttons for a PC or TV on the lock screen.
 - PC: continue a video or song on your other devices from the same second.

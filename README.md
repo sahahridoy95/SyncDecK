@@ -10,13 +10,28 @@
 
 <p align="center">
   <a href="https://github.com/sahahridoy95/SyncDecK/actions/workflows/build.yml"><img src="https://github.com/sahahridoy95/SyncDecK/actions/workflows/build.yml/badge.svg" alt="Build"></a>
-  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest"><img src="https://img.shields.io/github/v/release/sahahridoy95/SyncDecK?label=latest&color=22D3EE" alt="Latest release"></a>
   <a href="https://github.com/sahahridoy95/SyncDecK/releases"><img src="https://img.shields.io/github/downloads/sahahridoy95/SyncDecK/total?color=22C55E" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Android%20%C2%B7%20Android%20TV-555" alt="Platforms">
 </p>
 
 ---
+
+## Download
+
+<p align="center">
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-Setup.exe"><b>Windows installer</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-phone.apk"><b>Android phone</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-tv.apk"><b>Android TV</b></a>
+</p>
+
+These links always give the newest version. After the first install the apps update themselves.
+
+**Windows:** run `SyncDecK-Setup.exe` and follow the steps. It sits in the tray; click the icon to open the dashboard. Allow it on private networks when Windows asks. The installer is not code-signed, so SmartScreen may ask: choose *More info*, then *Run anyway*.
+
+**Android 5.1 or newer** is needed, on phones and TVs.
+
+**Android:** open the APK. If Play Protect warns about an app it does not know, choose *More details* then *Install anyway*. The app is open source.
 
 ## What it does
 
@@ -31,6 +46,10 @@
 | **Game pad** | Six touch layouts (Xbox, PlayStation, Nintendo, Shooter, Racing, Action). Every button can be remapped. |
 | **Care** | Cleans only its own temporary files and asks first. Frees its own memory. Keeps a last-good copy of your settings. Goes into safe mode if it keeps crashing. |
 | **Look** | Flat, clean design. Dark, light or auto. Five colours. The same on PC, phone and TV. |
+| **Automation** | Routines started by a button, a time, a device arriving or low disk space. Daily PC backup with versions. Reminders. |
+| **Together** | A live room opened by QR: shared drawing, chat, watch or listen together, video wall, party buttons and music pads. |
+| **Library** | Photos, videos, music with lyrics, PDF and text files, live channels. Make a PDF from photos. Set photos aside without deleting. |
+| **Easy** | A page of big buttons with a Bangla guide, a map of your Wi-Fi devices, voice commands and lock-screen media buttons. |
 | **Power** | Switch the whole app on or off, or set quiet hours. |
 
 Everything travels inside your home network. There is no server, no sign-in and no internet use.
@@ -47,20 +66,6 @@ The PC dashboard and the phone and TV apps use the same five groups, so you alwa
 | **Control** | Remote, keyboard, mouse, tests, pinned texts |
 | **Settings** | Look, power, speed limit, updates |
 
-## Get it
-
-<p align="center">
-  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-Setup.exe"><b>Windows installer</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-phone.apk"><b>Android phone</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-tv.apk"><b>Android TV</b></a>
-</p>
-
-These links always give the newest version. After the first install the apps update themselves.
-
-**Windows:** run `SyncDecK-Setup.exe` and follow the steps. It sits in the tray; click the icon to open the dashboard. Allow it on private networks when Windows asks.
-
-**Android:** open the APK. If Play Protect warns about an app it does not know, choose *More details* then *Install anyway*. The app is open source.
-
 ## Use it
 
 1. Start SyncDecK on two devices on the same Wi-Fi.
@@ -70,6 +75,8 @@ These links always give the newest version. After the first install the apps upd
 ## Good to know
 
 - Screen sharing sends the picture only, without sound.
+- Traffic on your Wi-Fi is not encrypted. Use it only on a network you trust.
+- Voice commands need a speech service on the phone.
 - Phone to PC control is full. Phone to Android TV needs the TV app's *SyncDecK TV Remote* turned on in the TV's Accessibility settings. A phone cannot press keys on another phone.
 - Changing brightness on Android needs *Modify system settings* allowed once (Settings, then Allow brightness control).
 - The game pad sends keyboard and mouse input. Games that only accept a real controller need a virtual controller driver, which is not included yet.

@@ -121,10 +121,18 @@ class GamesActivity : Activity() {
                 list.addView(kit.text("No Steam or Epic games found. Use Show my PC screen and open any game on the PC.", 13f, Theme.MUTED))
                 return@post
             }
-            for (i in 0 until arr.length()) {
-                val g = arr.getJSONObject(i)
-                list.addView(kit.button(g.optString("name")) { start(g.optString("id")) }, kit.lp(bottom = 6))
-            }
+            val plays = getSharedPreferences("plays", MODE_PRIVATE)
+            (0 until arr.length()).map { arr.getJSONObject(it) }
+                .sortedByDescending { plays.getInt(it.optString("id"), 0) }
+                .forEach { g ->
+                    val id = g.optString("id")
+                    val n = plays.getInt(id, 0)
+                    val label = if (n > 0) "${g.optString("name")}  \u00B7  played $n\u00D7" else g.optString("name")
+                    list.addView(kit.button(label) {
+                        plays.edit().putInt(id, n + 1).apply()
+                        start(id)
+                    }, kit.lp(bottom = 6))
+                }
         }
     }
 

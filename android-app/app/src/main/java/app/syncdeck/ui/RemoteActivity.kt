@@ -203,9 +203,11 @@ class RemoteActivity : Activity() {
         c.addView(kit.tile("play", "Lock-screen buttons") {
             dev()?.let { app.syncdeck.core.MediaCard.show(this, it.id, devName) } ?: say("Device is offline", true)
         }, kit.lp(top = 8))
-        c.addView(kit.section("Slides"), kit.lp(top = 18, bottom = 6))
-        c.addView(row(kit.tile("\u25C0", "Back") { key("left") }, kit.tile("screen", "Start show") { key("f5") },
-            kit.tile("\u25B6", "Forward") { key("right") }))
+        if (isPc) {
+            c.addView(kit.section("Slides"), kit.lp(top = 18, bottom = 6))
+            c.addView(row(kit.tile("\u25C0", "Back") { key("left") }, kit.tile("screen", "Start show") { key("f5") },
+                kit.tile("\u25B6", "Forward") { key("right") }))
+        }
         c.addView(kit.section("Volume"), kit.lp(top = 18, bottom = 6))
         val step = if (isPc) 2 else 1
         val bar = android.widget.SeekBar(this).apply {

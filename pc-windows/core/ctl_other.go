@@ -27,6 +27,8 @@ func osScreenJPEG(maxW, q int) ([]byte, error) { return nil, errors.New("not sup
 
 func osTasks() []map[string]string  { return []map[string]string{} }
 func osKill(id string) bool         { return false }
+func osRing()                       {}
+func osMessage(string)              {}
 func osWindow(id, what string) bool { return false }
 
 func osRunInstaller(path string) error { return errors.New("updates are for Windows only") }

@@ -14,7 +14,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 )
@@ -464,6 +466,33 @@ $h = (Get-Process -Id ` + strconv.Itoa(pid) + `).MainWindowHandle
 	}
 	_, err = psRun(script)
 	return err == nil
+}
+
+var (
+	pMessageBox  = user32.NewProc("MessageBoxW")
+	pMessageBeep = user32.NewProc("MessageBeep")
+)
+
+// osRing makes the PC beep for a few seconds so it can be found.
+func osRing() {
+	for i := 0; i < 8; i++ {
+		_, _, _ = pMessageBeep.Call(0x30)
+		time.Sleep(600 * time.Millisecond)
+	}
+}
+
+// messageOpen keeps at most one message window on screen.
+var messageOpen atomic.Bool
+
+func osMessage(s string) {
+	text, err := syscall.UTF16PtrFromString(s)
+	title, _ := syscall.UTF16PtrFromString("SyncDecK")
+	if err != nil || !messageOpen.CompareAndSwap(false, true) {
+		return
+	}
+	defer messageOpen.Store(false)
+	// information icon, stay on top
+	_, _, _ = pMessageBox.Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)), 0x40|0x40000)
 }
 
 // osRunInstaller starts the Setup program quietly; it closes this app, installs and starts it again.

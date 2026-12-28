@@ -130,6 +130,14 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 			out["ok"] = false
 			out["error"] = "could not change that window"
 		}
+	case "ring":
+		go osRing()
+	case "notify":
+		if s := strings.TrimSpace(q.S); s != "" && len(s) <= 500 {
+			go osMessage(s)
+		} else {
+			out["ok"] = false
+		}
 	case "keydown":
 		osKey(q.K, true)
 	case "keyup":
