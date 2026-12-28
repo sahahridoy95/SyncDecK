@@ -117,5 +117,6 @@
             android:name=".core.ScreenService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+        <receiver android:name=".core.MediaCard" android:exported="false" />
     </application>
 </manifest>

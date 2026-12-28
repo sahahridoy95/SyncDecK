@@ -2,6 +2,10 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 53
+- Phone: play buttons for a PC or TV on the lock screen.
+- PC: continue a video or song on your other devices from the same second.
+
 ## Build 52
 - Phone remote: say play, pause, next, louder or mute, in English or Bangla.
 

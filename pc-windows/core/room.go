@@ -211,7 +211,10 @@ func (a *App) roomMedia(w http.ResponseWriter, r *http.Request) {
 
 // uiRoom starts and stops the room from the PC dashboard.
 func (a *App) uiRoom(w http.ResponseWriter, r *http.Request) {
-	var q struct{ Op, Share, Path string }
+	var q struct {
+		Op, Share, Path string
+		Pos             float64
+	}
 	if r.Method != http.MethodPost || readJSON(r, &q) != nil {
 		writeJSON(w, 400, map[string]any{"ok": false})
 		return
@@ -234,6 +237,11 @@ func (a *App) uiRoom(w http.ResponseWriter, r *http.Request) {
 	key := a.room.start()
 	if file != "" {
 		a.room.setFile(file, kind)
+		if q.Pos > 0 {
+			a.room.mu.Lock()
+			a.room.play.Pos, a.room.play.Playing = q.Pos, true
+			a.room.mu.Unlock()
+		}
 	}
 	url := "http://" + net.JoinHostPort(localIP().String(), strconv.Itoa(a.HTTPPort)) + "/room?k=" + key
 	if q.Op == "send" {

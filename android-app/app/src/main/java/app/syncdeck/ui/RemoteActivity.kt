@@ -200,6 +200,9 @@ class RemoteActivity : Activity() {
             kit.tile("\u23EF", "Play") { send(act("media", "k" to "playpause")) },
             kit.tile("\u23ED", "Next") { send(act("media", "k" to "next")) }))
         c.addView(kit.tile("\uD83C\uDFA4", "Say a command") { listen() }, kit.lp(top = 10))
+        c.addView(kit.tile("play", "Lock-screen buttons") {
+            dev()?.let { app.syncdeck.core.MediaCard.show(this, it.id, devName) } ?: say("Device is offline", true)
+        }, kit.lp(top = 8))
         c.addView(kit.section("Slides"), kit.lp(top = 18, bottom = 6))
         c.addView(row(kit.tile("\u25C0", "Back") { key("left") }, kit.tile("screen", "Start show") { key("f5") },
             kit.tile("\u25B6", "Forward") { key("right") }))
