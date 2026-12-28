@@ -2,6 +2,9 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 52
+- Phone remote: say play, pause, next, louder or mute, in English or Bangla.
+
 ## Build 51
 - Phone: copy the newest photos and videos to a new phone, one after another.
 - Live room: music pads.

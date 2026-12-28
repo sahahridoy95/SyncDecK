@@ -199,6 +199,7 @@ class RemoteActivity : Activity() {
         c.addView(row(kit.tile("\u23EE", "Previous") { send(act("media", "k" to "prev")) },
             kit.tile("\u23EF", "Play") { send(act("media", "k" to "playpause")) },
             kit.tile("\u23ED", "Next") { send(act("media", "k" to "next")) }))
+        c.addView(kit.tile("\uD83C\uDFA4", "Say a command") { listen() }, kit.lp(top = 10))
         c.addView(kit.section("Slides"), kit.lp(top = 18, bottom = 6))
         c.addView(row(kit.tile("\u25C0", "Back") { key("left") }, kit.tile("screen", "Start show") { key("f5") },
             kit.tile("\u25B6", "Forward") { key("right") }))
@@ -268,6 +269,36 @@ class RemoteActivity : Activity() {
             c.addView(kit.button("Refresh list") { load() }, kit.lp(top = 6))
         }
         return sv
+    }
+
+    /** Uses the phone's own speech recogniser, offline where the phone can. Only simple media words are obeyed. */
+    private fun listen() {
+        val i = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra("android.speech.extra.PREFER_OFFLINE", true)
+        try {
+            startActivityForResult(i, 61)
+        } catch (_: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(this, "This device has no speech input", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 61 || resultCode != RESULT_OK) return
+        val said = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.lowercase() ?: return
+        fun has(vararg w: String) = w.any { said.contains(it) }
+        val cmd = when {
+            has("next", "পরের") -> act("media", "k" to "next")
+            has("previous", "আগের") -> act("media", "k" to "prev")
+            has("play", "pause", "চালাও", "থামাও") -> act("media", "k" to "playpause")
+            has("louder", "volume up", "জোরে") -> act("vol", "d" to 10)
+            has("quieter", "volume down", "আস্তে") -> act("vol", "d" to -10)
+            has("mute", "চুপ") -> act("vol", "d" to 0)
+            else -> null
+        }
+        if (cmd != null) send(cmd)
+        android.widget.Toast.makeText(this, if (cmd != null) said else "Try: play, next, louder, mute", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun power(): View {
