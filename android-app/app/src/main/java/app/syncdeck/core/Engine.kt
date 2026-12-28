@@ -458,8 +458,21 @@ class Engine private constructor(private val appCtx: Context) {
 
     /** Pushes a file to another device in the background. */
     fun send(dev: Device, name: String, size: Long, input: InputStream) {
-        val t = newTransfer(name, dev.name, "up", size)
+        Thread { sendNow(dev, name, size, input) }.start()
+    }
+
+    /** Sends many files one after another, so a whole gallery does not open hundreds of connections. */
+    fun sendAll(dev: Device, items: List<Triple<String, Long, () -> InputStream?>>) {
         Thread {
+            for ((name, size, open) in items) {
+                val input = try { open() } catch (_: Exception) { null } ?: continue
+                if (!sendNow(dev, name, size, input)) break
+            }
+        }.start()
+    }
+
+    private fun sendNow(dev: Device, name: String, size: Long, input: InputStream): Boolean {
+        val t = newTransfer(name, dev.name, "up", size)
             var ok = false
             try {
                 val c = open(dev, "PUT", "/api/upload", mapOf("name" to name))
@@ -475,7 +488,7 @@ class Engine private constructor(private val appCtx: Context) {
                 t.err = e.message ?: "failed"
             }
             finish(t, if (ok) null else t.err.ifEmpty { "failed" })
-        }.start()
+        return ok
     }
 
     /** Receives a file straight to storage (no big memory use). */

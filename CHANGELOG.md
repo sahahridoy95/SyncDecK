@@ -2,6 +2,10 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Build 51
+- Phone: copy the newest photos and videos to a new phone, one after another.
+- Live room: music pads.
+
 ## Build 50
 - PC Library: edit text and lyric files (the old copy is kept).
 - Drawings on empty pages.

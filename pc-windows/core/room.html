@@ -45,4 +45,8 @@ $("wall").onchange=e=>{const at=e.target.value;v.style.transformOrigin=at;v.styl
 // party buttons: buzzer for quizzes (the chat shows who was first), dice and coin
 {const row=document.createElement("div");row.className="row";
 [["\uD83D\uDD14 Buzz",()=>"\uD83D\uDD14 BUZZ!"],["\uD83C\uDFB2 Dice",()=>"\uD83C\uDFB2 rolled "+(1+Math.floor(Math.random()*6))],["\uD83E\uDE99 Coin",()=>"\uD83E\uDE99 "+(Math.random()<.5?"Heads":"Tails")]].forEach(([t,f])=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>post({op:"chat",name:$("who").value||"Guest",text:f()});row.appendChild(b)});$("log").before(row)}
+
+// music pads: every phone in the room becomes an instrument
+{const card=document.createElement("div");card.className="card";const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:repeat(4,1fr);gap:8px";let ac;
+[262,294,330,349,392,440,494,523].forEach((hz,i)=>{const b=document.createElement("button");b.textContent=["Sa","Re","Ga","Ma","Pa","Dha","Ni","Sa'"][i];b.style.cssText="padding:22px 0;font-weight:700;background:hsl("+i*45+",55%,32%)";b.onpointerdown=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type="triangle";o.frequency.value=hz;g.gain.setValueAtTime(.4,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.7);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.7)};row.appendChild(b)});card.appendChild(row);$("st").before(card)}
 </script></body></html>

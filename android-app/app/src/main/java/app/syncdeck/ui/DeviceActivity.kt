@@ -57,6 +57,38 @@ class DeviceActivity : Activity() {
         }
     }
 
+    /** For a new phone: copies this phone's photos and videos over, newest first. Nothing is removed here. */
+    private fun askMove() {
+        val counts = intArrayOf(50, 500, 5000)
+        android.app.AlertDialog.Builder(this).setTitle("Copy photos and videos, newest first")
+            .setItems(arrayOf("Newest 50", "Newest 500", "Newest 5000")) { _, i -> movePhotos(counts[i]) }
+            .show()
+    }
+
+    private fun movePhotos(max: Int) {
+        val d = engine.discovery.find(devId) ?: return
+        Thread {
+            val items = ArrayList<Triple<String, Long, () -> java.io.InputStream?>>()
+            val base = android.provider.MediaStore.Files.getContentUri("external")
+            try {
+                contentResolver.query(base, arrayOf("_id", "_display_name", "_size"),
+                    "media_type IN (1,3) AND _size > 0", null, "date_added DESC")?.use { c ->
+                    while (c.moveToNext() && items.size < max) {
+                        val uri = android.content.ContentUris.withAppendedId(base, c.getLong(0))
+                        val name = c.getString(1) ?: continue
+                        items.add(Triple(name, c.getLong(2), { contentResolver.openInputStream(uri) }))
+                    }
+                }
+            } catch (_: Exception) {
+            }
+            runOnUiThread {
+                val msg = if (items.isEmpty()) "No photos found. Allow photo access for SyncDecK." else "Sending ${items.size} files — see Transfers"
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                if (items.isNotEmpty()) engine.sendAll(d, items)
+            }
+        }.start()
+    }
+
     /** Records a short message and sends it as a sound file: a simple intercom. */
     private fun voiceNote() {
         if (android.os.Build.VERSION.SDK_INT >= 23 &&
@@ -131,6 +163,7 @@ class DeviceActivity : Activity() {
             }
             add("remote", "Remote") { startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", devId)) }
             add("gear", "Test controls") { testControls() }
+            if (devType == "phone") add("image", "Move photos") { askMove() }
             if (packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_MICROPHONE)) add("volume", "Voice note") { voiceNote() }
             if (devType == "pc" || devType == "phone") add("swap", "Open link") { askLink() }
             if (devType == "pc") add("power", "Sleep timer") { askSleep() }
