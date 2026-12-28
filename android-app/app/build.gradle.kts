@@ -54,6 +54,9 @@ android {
         }
     }
 
+    // no emulator processors in the all-in-one APK
+    packaging { jniLibs { excludes += setOf("lib/x86/**", "lib/x86_64/**") } }
+
     buildTypes {
         release {
             isMinifyEnabled = false
