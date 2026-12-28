@@ -50,12 +50,13 @@ android {
             isEnable = true
             reset()
             include("armeabi-v7a", "arm64-v8a")
+            if (System.getenv("EMULATOR_BUILD") != null) include("x86", "x86_64")
             isUniversalApk = true
         }
     }
 
     // no emulator processors in the all-in-one APK
-    packaging { jniLibs { excludes += setOf("lib/x86/**", "lib/x86_64/**") } }
+    if (System.getenv("EMULATOR_BUILD") == null) packaging { jniLibs { excludes += setOf("lib/x86/**", "lib/x86_64/**") } }
 
     buildTypes {
         release {
