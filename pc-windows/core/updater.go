@@ -3,7 +3,6 @@ package core
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -46,41 +45,28 @@ func curBuild() int {
 	return n
 }
 
-// latest reads the newest published release. The release text holds "build=NUMBER".
+// releaseBase serves the newest release files as plain downloads. The GitHub API is not used: it
+// allows only 60 calls an hour per internet address, which many homes share.
+var releaseBase = "https://github.com/" + repoOwner + "/" + repoName + "/releases/latest/download/"
+
+// latest reads version.txt of the newest release: "build=NUMBER" and the SHA-256 of every file.
 func latest() latestInfo {
-	req, _ := http.NewRequest("GET", "https://api.github.com/repos/"+repoOwner+"/"+repoName+"/releases/latest", nil)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	resp, err := (&http.Client{Timeout: 8 * time.Second}).Do(req)
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Get(releaseBase + "version.txt")
 	if err != nil {
 		return latestInfo{Err: "No internet, cannot check right now"}
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return latestInfo{Err: "Cannot see releases right now"}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if resp.StatusCode != 200 || err != nil {
+		return latestInfo{Err: "Cannot reach the download page right now"}
 	}
-	var rel struct {
-		Name   string `json:"name"`
-		Body   string `json:"body"`
-		Assets []struct {
-			Name string `json:"name"`
-			URL  string `json:"browser_download_url"`
-		} `json:"assets"`
+	info := latestInfo{OK: true, Name: "SyncDecK (latest)"}
+	if m := buildRe.FindSubmatch(body); m != nil {
+		info.Build, _ = strconv.Atoi(string(m[1]))
 	}
-	if json.NewDecoder(resp.Body).Decode(&rel) != nil {
-		return latestInfo{Err: "Unexpected answer from GitHub"}
-	}
-	info := latestInfo{OK: true, Name: rel.Name}
-	if m := buildRe.FindStringSubmatch(rel.Body); m != nil {
-		info.Build, _ = strconv.Atoi(m[1])
-	}
-	for _, m := range sumRe.FindAllStringSubmatch(rel.Body, -1) {
+	for _, m := range sumRe.FindAllStringSubmatch(string(body), -1) {
 		if m[2] == "SyncDecK-Setup.exe" {
-			info.Sum = strings.ToLower(m[1])
-		}
-	}
-	for _, a := range rel.Assets {
-		if a.Name == "SyncDecK-Setup.exe" {
-			info.Asset = a.URL
+			info.Sum, info.Asset = strings.ToLower(m[1]), releaseBase+m[2]
 		}
 	}
 	return info
@@ -183,4 +169,20 @@ func (a *App) StartUpdater() {
 			os.Exit(0)
 		}
 	}()
+}
+
+type countReader struct {
+	r     io.Reader
+	n     int64
+	total int64
+	cb    func(int)
+}
+
+func (c *countReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	if c.total > 0 && c.cb != nil {
+		c.cb(int(c.n * 100 / c.total))
+	}
+	return n, err
 }

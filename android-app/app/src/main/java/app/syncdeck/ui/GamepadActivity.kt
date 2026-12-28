@@ -16,7 +16,6 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.TextView
-import app.syncdeck.core.GameStream
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -34,7 +33,6 @@ class GamepadActivity : Activity() {
     private var devId = ""
     private var layout = "xbox"
     private var edit = false
-    private var video = false
     private var lastHeld = 0
     private var tilt = false
     @Volatile private var tiltX = 0f
@@ -59,7 +57,6 @@ class GamepadActivity : Activity() {
     @Volatile private var exLy = 0f
     @Volatile private var exRx = 0f
     @Volatile private var exRy = 0f
-    private var stream: GameStream? = null
     private lateinit var hud: TextView
     private lateinit var status: TextView
     private val net = HandlerThread("pad-send").also { it.start() }
@@ -112,17 +109,6 @@ class GamepadActivity : Activity() {
         devId = intent.getStringExtra("id") ?: ""
         layout = engine.config.padLayout.takeIf { it in layouts } ?: "xbox"
         val root = FrameLayout(this)
-        video = intent.getBooleanExtra("video", false)
-        if (video) {
-            root.setBackgroundColor(0xFF000000.toInt())
-            val sv = SurfaceView(this)
-            root.addView(sv, FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER))
-            sv.holder.addCallback(object : SurfaceHolder.Callback {
-                override fun surfaceCreated(h: SurfaceHolder) { startStream(h) }
-                override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) {}
-                override fun surfaceDestroyed(h: SurfaceHolder) { stream?.stop(); stream = null }
-            })
-        }
         pad = PadView(this)
         root.addView(pad, FrameLayout.LayoutParams(-1, -1))
         if (Kit.isTv) pad.visibility = View.INVISIBLE
@@ -147,7 +133,7 @@ class GamepadActivity : Activity() {
         bar.addView(kit.button("Exit") { finish() }, kit.weight(6, 6))
         root.addView(bar, FrameLayout.LayoutParams(kit.dp(560), -2, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL).apply { topMargin = kit.dp(4) })
         hud = kit.text("", 11f, 0xFFFFFFFF.toInt()).apply { setShadowLayer(4f, 0f, 0f, 0xFF000000.toInt()) }
-        status = kit.text(if (video) "Starting the game picture..." else "", 15f, 0xFFFFFFFF.toInt(), true).apply { setShadowLayer(6f, 0f, 0f, 0xFF000000.toInt()); gravity = android.view.Gravity.CENTER }
+        status = kit.text("", 15f, 0xFFFFFFFF.toInt(), true).apply { setShadowLayer(6f, 0f, 0f, 0xFF000000.toInt()); gravity = android.view.Gravity.CENTER }
         root.addView(hud, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply { bottomMargin = kit.dp(4) })
         root.addView(status, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER))
         setContentView(root)
@@ -158,61 +144,8 @@ class GamepadActivity : Activity() {
         engine.touch()
     }
 
-    private fun keyLogical(code: Int): String? = when (code) {
-        KeyEvent.KEYCODE_BUTTON_A -> "a"; KeyEvent.KEYCODE_BUTTON_B -> "b"
-        KeyEvent.KEYCODE_BUTTON_X -> "x"; KeyEvent.KEYCODE_BUTTON_Y -> "y"
-        KeyEvent.KEYCODE_BUTTON_L1 -> "lb"; KeyEvent.KEYCODE_BUTTON_R1 -> "rb"
-        KeyEvent.KEYCODE_BUTTON_L2 -> "lt"; KeyEvent.KEYCODE_BUTTON_R2 -> "rt"
-        KeyEvent.KEYCODE_BUTTON_SELECT -> "back"; KeyEvent.KEYCODE_BUTTON_START -> "start"
-        KeyEvent.KEYCODE_BUTTON_THUMBL -> "ls"; KeyEvent.KEYCODE_BUTTON_THUMBR -> "rs"
-        KeyEvent.KEYCODE_DPAD_UP -> "up"; KeyEvent.KEYCODE_DPAD_DOWN -> "down"
-        KeyEvent.KEYCODE_DPAD_LEFT -> "left"; KeyEvent.KEYCODE_DPAD_RIGHT -> "right"
-        else -> null
-    }
-
-    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        val isPad = (e.source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
-            (e.source and InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD || (e.source and InputDevice.SOURCE_JOYSTICK) != 0
-        val l = keyLogical(e.keyCode)
-        if (video && isPad && l != null) {
-            if (e.action == KeyEvent.ACTION_DOWN) extHeld.add(l) else if (e.action == KeyEvent.ACTION_UP) extHeld.remove(l)
-            return true
-        }
-        return super.dispatchKeyEvent(e)
-    }
-
-    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
-        if (video && (e.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK && e.action == MotionEvent.ACTION_MOVE) {
-            fun ax(a: Int): Float { val v = e.getAxisValue(a); return if (Math.abs(v) < 0.15f) 0f else v }
-            exLx = ax(MotionEvent.AXIS_X); exLy = ax(MotionEvent.AXIS_Y)
-            exRx = ax(MotionEvent.AXIS_Z); exRy = ax(MotionEvent.AXIS_RZ)
-            fun set(k: String, on: Boolean) { if (on) extHeld.add(k) else extHeld.remove(k) }
-            set("left", e.getAxisValue(MotionEvent.AXIS_HAT_X) < -0.5f); set("right", e.getAxisValue(MotionEvent.AXIS_HAT_X) > 0.5f)
-            set("up", e.getAxisValue(MotionEvent.AXIS_HAT_Y) < -0.5f); set("down", e.getAxisValue(MotionEvent.AXIS_HAT_Y) > 0.5f)
-            set("lt", e.getAxisValue(MotionEvent.AXIS_LTRIGGER) > 0.5f || e.getAxisValue(MotionEvent.AXIS_BRAKE) > 0.5f)
-            set("rt", e.getAxisValue(MotionEvent.AXIS_RTRIGGER) > 0.5f || e.getAxisValue(MotionEvent.AXIS_GAS) > 0.5f)
-            return true
-        }
-        return super.dispatchGenericMotionEvent(e)
-    }
-
-    private fun startStream(h: SurfaceHolder) {
-        val d = engine.discovery.find(devId)
-        if (d == null) { status.text = "The PC is not reachable"; return }
-        val q = intent.getStringExtra("q") ?: "balanced"
-        val w = intent.getIntExtra("w", 1280)
-        val ht = intent.getIntExtra("h", 720)
-        val fps = intent.getIntExtra("fps", 60)
-        stream = GameStream(engine, d, h.surface, w, ht, fps, q,
-            onInfo = { t -> ui.post { hud.text = t } },
-            onError = { t -> ui.post { status.text = t } },
-            onFirstFrame = { ui.post { status.text = "" } })
-        stream?.start()
-    }
-
     override fun onDestroy() {
         try { sm?.unregisterListener(gyro) } catch (_: Exception) {}
-        stream?.stop()
         super.onDestroy()
         send("", 0, 0, true)
         net.quitSafely()
@@ -239,7 +172,7 @@ class GamepadActivity : Activity() {
         }
 
         init {
-            if (!video) setBackgroundColor(Theme.BG)
+            setBackgroundColor(Theme.BG)
             ui.post(tick)
         }
 
@@ -255,8 +188,7 @@ class GamepadActivity : Activity() {
             invalidate()
         }
 
-        /** Over live video the buttons let the picture show through. */
-        private fun see(col: Int) = if (video) (col and 0x00FFFFFF) or (0x70 shl 24) else col
+        private fun see(col: Int) = col
 
         private fun logical(c: Ctl) = map[c.id] ?: c.def
         private fun stickR() = height * 0.17f

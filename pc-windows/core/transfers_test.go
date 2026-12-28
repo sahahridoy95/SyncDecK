@@ -53,21 +53,6 @@ func TestConfigRestoresFromBackup(t *testing.T) {
 	}
 }
 
-func TestJunkScanKeepsFolders(t *testing.T) {
-	d := t.TempDir()
-	old := filepath.Join(d, "old.tmp")
-	_ = os.WriteFile(old, []byte("12345"), 0o600)
-	_ = os.WriteFile(filepath.Join(d, "new.tmp"), []byte("1"), 0o600)
-	_ = os.Mkdir(filepath.Join(d, "sub"), 0o700)
-	past := time.Now().Add(-72 * time.Hour)
-	_ = os.Chtimes(old, past, past)
-	_ = os.Chtimes(filepath.Join(d, "sub"), past, past)
-	files, total := scanJunk(d, 48*time.Hour)
-	if len(files) != 1 || total != 5 {
-		t.Fatalf("want only old.tmp, got %v", files)
-	}
-}
-
 func TestPeerStyle(t *testing.T) {
 	c, _ := LoadConfigFrom(filepath.Join(t.TempDir(), "c.json"))
 	_ = c.AddPeer(Peer{ID: "p1", Name: "Phone", Type: "phone"})

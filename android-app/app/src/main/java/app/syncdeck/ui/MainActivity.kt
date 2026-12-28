@@ -44,8 +44,6 @@ class MainActivity : Activity() {
     private var tvCard: LinearLayout? = null
     private var devicesBox: LinearLayout? = null
     private var transfersBox: LinearLayout? = null
-    private var dashBox: LinearLayout? = null
-    private var lastDash = 0L
     private var healthText: String? = null
     private var transfersSig = ""
     private val trViews = HashMap<Int, Pair<View, TextView>>()
@@ -194,9 +192,8 @@ class MainActivity : Activity() {
         tab = i
         lastTab = i
         lastSig = ""
-        dashBox = null; banner = null; updateBox = null; heroTitle = null; heroSub = null; offCard = null; tvCard = null; devicesBox = null; transfersBox = null; shareBtn = null
         tabBar.removeAllViews()
-        val names = listOf("Devices", "Files", "Play", "Control", "Settings")
+        val names = listOf("Devices", "Files", "Control", "Settings")
         for ((n, label) in names.withIndex()) {
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -204,7 +201,7 @@ class MainActivity : Activity() {
                 setPadding(0, kit.dp(8), 0, kit.dp(8))
             }
             val tint = if (n == i) Theme.ACCENT else Theme.MUTED
-            col.addView(IconView(this, listOf("home", "folder", "play", "remote", "gear")[n], tint), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)))
+            col.addView(IconView(this, listOf("home", "folder", "remote", "gear")[n], tint), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)))
             col.addView(kit.text(label, 11f, tint, true).apply { gravity = Gravity.CENTER })
             kit.clickable(col, 12) { showTab(n) }
             col.background = if (n == i) kit.shape(Theme.CARD2, Theme.ACCENT, 1, 12) else kit.shape(Theme.CARD, Theme.CARD, 0, 12)
@@ -214,19 +211,11 @@ class MainActivity : Activity() {
         content.addView(when (i) {
             0 -> devicesPage()
             1 -> filesPage()
-            2 -> groupPage("Play", "Watch a screen or play a game") { d ->
-                val l = ArrayList<Pair<String, () -> Unit>>()
-                l.add("Watch screen" to { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", d.id)) })
-                if (d.type == "pc" && !Kit.isTv) {
-                    if (app.syncdeck.core.GameStream.canDecode()) l.add("Games" to { startActivity(Intent(this, GamesActivity::class.java).putExtra("id", d.id).putExtra("name", d.name)) })
-                    l.add("Game pad" to { startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", d.id)) })
-                }
-                l
-            }
-            3 -> groupPage("Control", "Remote, keyboard, mouse and tests") { d ->
+            2 -> groupPage("Control", "Remote, keyboard, mouse and screen") { d ->
                 val l = ArrayList<Pair<String, () -> Unit>>()
                 l.add("Remote" to { startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", d.id)) })
-                l.add("Test controls" to { startActivity(Intent(this, DeviceActivity::class.java).putExtra("id", d.id).putExtra("do", "test")) })
+                l.add("Watch screen" to { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", d.id)) })
+                if (d.type == "pc" && !Kit.isTv) l.add("Game pad" to { startActivity(Intent(this, GamepadActivity::class.java).putExtra("id", d.id)) })
                 if (d.type != "pc") l.add("Ring" to { startActivity(Intent(this, DeviceActivity::class.java).putExtra("id", d.id).putExtra("do", "ring")) })
                 l
             }
@@ -291,9 +280,6 @@ class MainActivity : Activity() {
         hero.addView(heroTitle!!)
         hero.addView(heroSub!!, kit.lp(top = 2))
         root.addView(hero, kit.lp(top = 16))
-        val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        val mood = android.graphics.Color.parseColor(if (hr < 5) "#6366F1" else if (hr < 12) "#FFB000" else if (hr < 17) "#22D3EE" else if (hr < 21) "#FF6A00" else "#6366F1")
-        root.addView(View(this).apply { background = kit.shape(mood, mood, 0, 3) }, LinearLayout.LayoutParams(-1, kit.dp(5)).apply { topMargin = kit.dp(6) })
         val stats = LinearLayout(this)
         statNums = listOf("Online", "Linked", "Offline", "Moving").map { label ->
             val card = LinearLayout(this).apply {
@@ -310,20 +296,6 @@ class MainActivity : Activity() {
         }
         root.addView(stats, kit.lp(top = 12))
         root.addView(quickRow(), kit.lp(top = 12))
-        if (app.syncdeck.core.Diag.safeMode(this)) {
-            val sc = kit.card()
-            sc.addView(kit.text("Safe mode", 15f, Theme.BAD, true))
-            sc.addView(kit.text("The app closed by itself twice, so charts and the health card are off. Everything else works.", 13f, Theme.MUTED))
-            sc.addView(kit.button("Turn extras back on") {
-                app.syncdeck.core.Diag.markHealthy(this)
-                showTab(tab)
-            }, kit.lp(top = 10))
-            root.addView(sc, kit.lp(top = 12))
-        } else {
-            dashBox = kit.card()
-            root.addView(dashBox, kit.lp(top = 12))
-        }
-        lastDash = 0L
         root.addView(kit.section("On this Wi-Fi"), kit.lp(top = 20, bottom = 8))
         devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(devicesBox)
@@ -377,8 +349,6 @@ class MainActivity : Activity() {
             val t = kit.tile("screen", "Share screen") { toggleShare() }
             row.addView(t, kit.weight(4, 4))
         }
-        row.addView(kit.tile("play", "Pause all") { everyone(JSONObject().put("a", "media").put("k", "playpause")) }, kit.weight(4, 4))
-        row.addView(kit.tile("volume", "Mute all") { everyone(JSONObject().put("a", "vol").put("d", 0)) }, kit.weight(4, 4))
         return row
     }
 
@@ -391,22 +361,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun everyone(body: JSONObject) {
-        val list = engine.discovery.online().filter { engine.config.isPaired(it.id) }
-        if (list.isEmpty()) {
-            Toast.makeText(this, "No connected devices", Toast.LENGTH_SHORT).show()
-            return
-        }
-        for (d in list) Thread { try { engine.ctl(d, body) } catch (_: Exception) {} }.start()
-        Toast.makeText(this, "Sent to ${list.size} device(s)", Toast.LENGTH_SHORT).show()
-    }
-
     // ---------- live refresh ----------
 
     private var groupSig = "\u0000"
 
     private fun refresh() {
-        if (tab in 1..3) {
+        if (tab in 1..2) {
             val s = paired().joinToString { it.id + engine.config.nick(it.id) }
             if (s != groupSig) { groupSig = s; showTab(tab); return }
         }
@@ -423,7 +383,6 @@ class MainActivity : Activity() {
             }
         }
         transfersBox?.let { showTransfers(it) }
-        dashBox?.let { if (System.currentTimeMillis() - lastDash > 4000) { lastDash = System.currentTimeMillis(); showDash(it) } }
         val box = devicesBox ?: return
         val online = engine.discovery.online()
         val ids = online.map { it.id }.toSet()
@@ -448,52 +407,6 @@ class MainActivity : Activity() {
             it.setPadding(kit.dp(4), kit.dp(12), kit.dp(4), kit.dp(12))
             kit.clickable(it, 10) { confirmForget("all offline devices", offline.map { o -> o.id }) }
         })
-    }
-
-    private fun showDash(box: LinearLayout) {
-        box.removeAllViews()
-        val si = app.syncdeck.core.SysInfo.read(this)
-        val sm = engine.stats.summary()
-        box.addView(kit.section("This device"))
-        val rings = LinearLayout(this).apply { weightSum = 4f }
-        fun ring(pct: Int, label: String, color: Int) {
-            rings.addView(RingView(this, pct, label, color), LinearLayout.LayoutParams(0, kit.dp(96), 1f))
-        }
-        ring(si.battery, if (si.charging) "Charging" else "Battery", Theme.OK)
-        ring(si.ramUsedPct, "Memory", Theme.ACCENT)
-        ring(if (si.storageTotal > 0) ((si.storageTotal - si.storageFree) * 100 / si.storageTotal).toInt() else -1, "Storage", Theme.accent2())
-        ring(if (si.tempC >= 0) (si.tempC * 100 / 60).coerceIn(0, 100) else -1, if (si.tempC >= 0) "${si.tempC} C" else "Heat", if (si.tempC >= 45) Theme.BAD else Theme.OK)
-        box.addView(rings, kit.lp(top = 8))
-        box.addView(kit.text("Today: got ${Kit.size(sm.todayIn)}, sent ${Kit.size(sm.todayOut)}  -  average ${Kit.size(sm.avgSpeed)}/s", 12f, Theme.MUTED), kit.lp(top = 10))
-        box.addView(WeekBars(this, sm.week), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(80)).apply { topMargin = kit.dp(6) })
-        val wIn = sm.week.sumOf { it.inB }
-        val wOut = sm.week.sumOf { it.outB }
-        val best = sm.week.maxByOrNull { it.inB + it.outB }
-        box.addView(kit.text("This week: got ${Kit.size(wIn)}, sent ${Kit.size(wOut)}" + (if (best != null && best.inB + best.outB > 0) ". Busiest day: ${best.label}." else ""), 12f, Theme.MUTED), kit.lp(top = 6))
-        val up = (System.currentTimeMillis() - engine.stats.bootAt) / 60000
-        box.addView(kit.text("App running for ${if (up >= 60) "${up / 60}h ${up % 60}m" else "${up}m"}", 12f, Theme.MUTED), kit.lp(top = 6))
-        val h = healthText
-        if (h != null) box.addView(kit.text(h, 12f, Theme.TEXT), kit.lp(top = 8))
-        val row = LinearLayout(this)
-        row.addView(kit.button("Check health") {
-            val r = app.syncdeck.core.Health.run(this, engine)
-            healthText = "Health ${r.first}/100\n" + r.second.joinToString("\n") { (if (it.ok) "OK   " else "Check   ") + it.name + " - " + it.note }
-            lastDash = 0L
-            refresh()
-        }, kit.weight(0, 4))
-        row.addView(kit.button("Clean cache") {
-            val n = app.syncdeck.core.Health.clearCache(this)
-            healthText = "Cleaned ${app.syncdeck.core.Health.fmt(n)} of temporary files. Your own files were not touched."
-            lastDash = 0L
-            refresh()
-        }, kit.weight(4, 0))
-        box.addView(row, kit.lp(top = 10))
-        box.addView(kit.button("Free memory") {
-            val n = app.syncdeck.core.Health.freeMemory()
-            healthText = "Freed about ${app.syncdeck.core.Health.fmt(n)} of SyncDecK's own memory. Other apps were not touched."
-            lastDash = 0L
-            refresh()
-        }, kit.lp(top = 8))
     }
 
     private fun showTransfers(box: LinearLayout) {

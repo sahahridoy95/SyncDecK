@@ -38,27 +38,21 @@ type App struct {
 	UDPPort  int
 	HTTPPort int
 
-	pairMu   sync.Mutex
-	pend     *pending
-	uiToken  string
-	srv      *http.Server
-	client   *http.Client // short timeout, for small requests
-	stream   *http.Client // no overall timeout, for big files
-	Lim      *Limiter
-	Tr       *Transfers
-	Stats    *Stats
-	Sec      *SecLog
-	sleep    sleepTimer
-	guard    *pairGuard
-	Board    *Board
-	backup   backupBox
-	routines routineBox
-	room     room
-	canvas   canvasBox
-	quit     chan struct{}
+	pairMu  sync.Mutex
+	pend    *pending
+	uiToken string
+	srv     *http.Server
+	client  *http.Client // short timeout, for small requests
+	stream  *http.Client // no overall timeout, for big files
+	Lim     *Limiter
+	Tr      *Transfers
+	Stats   *Stats
+	Sec     *SecLog
+	sleep   sleepTimer
+	guard   *pairGuard
+	quit    chan struct{}
 
 	inputConn net.PacketConn
-	svc       *Services
 	linkMu    sync.Mutex
 	links     map[string]*link
 }
@@ -81,13 +75,6 @@ func New(cfg *Config, udpPort, httpPort int) *App {
 		sp = filepath.Join(filepath.Dir(cfg.path), "syncdeck-stats.json")
 	}
 	a.Stats = NewStats(sp)
-	a.Board = &Board{path: boardPath(cfg)}
-	if cfg.path != "" {
-		a.backup.path = filepath.Join(filepath.Dir(cfg.path), "syncdeck-backup.json")
-	}
-	a.backup.load()
-	a.routines.path = routinePath(cfg)
-	a.routines.load()
 	a.Tr.OnDone = a.Stats.Record
 	a.applyCap()
 	a.Disc.Mute = func() bool { return !a.Active() }
@@ -106,9 +93,6 @@ func (a *App) Start() error {
 	a.watchPairs()
 	_ = os.RemoveAll(dropDir()) // files left from the last run
 	a.quit = make(chan struct{})
-	go a.watchBackup(a.quit)
-	go a.watchReminders(a.quit)
-	go a.watchRoutines(a.quit)
 	_ = a.StartInputUDP() // trackpad / game pad; the app still works if the port is busy
 	if err := a.Disc.Start(); err != nil {
 		ln.Close()
@@ -121,9 +105,6 @@ func (a *App) Stop() {
 	if a.quit != nil {
 		close(a.quit)
 		a.quit = nil
-	}
-	if a.svc != nil {
-		a.svc.StopAll()
 	}
 	a.Disc.Stop()
 	if a.inputConn != nil {
@@ -148,36 +129,12 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/api/file", a.authed(a.apiFile))
 	mux.HandleFunc("/api/upload", a.authed(a.apiUpload))
 	mux.HandleFunc("/api/sum", a.authed(a.apiSum))
-	mux.HandleFunc("/api/board", a.authed(a.apiBoard))
-	mux.HandleFunc("/ui/board", a.local(a.uiBoard))
-	mux.HandleFunc("/ui/backup", a.local(a.uiBackup))
-	mux.HandleFunc("/ui/routines", a.local(a.uiRoutines))
-	mux.HandleFunc("/api/routines", a.authed(a.apiRoutines))
-	mux.HandleFunc("/ui/library", a.local(a.uiLibrary))
-	mux.HandleFunc("/ui/ask", a.local(a.uiAsk))
-	mux.HandleFunc("/ui/savetext", a.local(a.uiSaveText))
-	mux.HandleFunc("/ui/topdf", a.local(a.uiToPDF))
-	mux.HandleFunc("/ui/photoaway", a.local(a.uiPhotoAway))
-	mux.HandleFunc("/ui/media", a.localQuery(a.uiMedia))
-	mux.HandleFunc("/ui/canvas", a.local(a.uiCanvas))
-	mux.HandleFunc("/api/canvas", a.authed(a.apiCanvas))
 	mux.HandleFunc("/ui/drop", a.local(a.uiDrop))
-	mux.HandleFunc("/ui/room", a.local(a.uiRoom))
-	mux.HandleFunc("/room", a.guestRoom(a.roomPage))
-	mux.HandleFunc("/room/state", a.guestRoom(a.roomState))
-	mux.HandleFunc("/room/do", a.guestRoom(a.roomDo))
-	mux.HandleFunc("/room/media", a.guestRoom(a.roomMedia))
-	mux.HandleFunc("/ui/channels", a.local(a.uiChannels))
-	mux.HandleFunc("/ui/once", a.local(a.uiOnce))
-	mux.HandleFunc("/ui/compress", a.local(a.uiCompress))
-	mux.HandleFunc("/ui/linkget", a.local(a.uiLinkGet))
 	mux.HandleFunc("/s/", a.linkGet)
 	mux.HandleFunc("/drop/", a.linkDrop)
-	mux.HandleFunc("/ui/svc", a.local(a.uiSvc))
+	mux.HandleFunc("/ui/guest", a.local(a.uiGuest))
 	mux.HandleFunc("/api/ctl", a.authed(a.apiCtl))
 	mux.HandleFunc("/api/screen", a.authed(a.apiScreen))
-	mux.HandleFunc("/api/game/video", a.authed(a.apiGameVideo))
-	mux.HandleFunc("/api/game/audio", a.authed(a.apiGameAudio))
 	mux.HandleFunc("/ui/browse", a.local(a.uiBrowse))
 	mux.HandleFunc("/ui/playurl", a.local(a.uiPlayURL))
 	mux.HandleFunc("/ui/download", a.local(a.uiDownload))
@@ -193,21 +150,14 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("/ui/screenurl", a.local(a.uiScreenURL))
 	mux.HandleFunc("/ui/update", a.local(a.uiUpdate))
 	mux.HandleFunc("/ui/speed", a.local(a.uiSpeed))
-	mux.HandleFunc("/ui/ping", a.local(a.uiPing))
 	mux.HandleFunc("/ui/transfer", a.local(a.uiTransfer))
-	mux.HandleFunc("/ui/health", a.local(a.uiHealth))
 	mux.HandleFunc("/ui/peerstyle", a.local(a.uiPeerStyle))
 	mux.HandleFunc("/ui/peerlevel", a.local(a.uiPeerLevel))
 	mux.HandleFunc("/ui/seclog", a.local(a.uiSecLog))
 	mux.HandleFunc("/ui/panic", a.local(a.uiPanic))
-	mux.HandleFunc("/ui/statement", a.local(a.uiStatement))
-	mux.HandleFunc("/ui/junk", a.local(a.uiJunk))
 	mux.HandleFunc("/ui/qr", a.local(a.uiQR))
 	mux.HandleFunc("/ui/shot", a.local(a.uiShot))
-	mux.HandleFunc("/ui/pins", a.local(a.uiPins))
-	mux.HandleFunc("/ui/freemem", a.local(a.uiFreeMem))
 	mux.HandleFunc("/ui/sendzip", a.local(a.uiSendZip))
-	mux.HandleFunc("/ui/ctltest", a.local(a.uiCtlTest))
 	mux.HandleFunc("/ui/autostart", a.local(a.uiAutostart))
 	mux.HandleFunc("/", a.index)
 	return mux

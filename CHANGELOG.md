@@ -2,6 +2,12 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Lighter app
+- Removed: Easy, Play (PC games), Board, Routines, Library, Live room, Draw, FTP, WebDAV and DLNA, plus charts, cleaner, health card, daily backup and voice features.
+- PC: fixed high CPU use (a Windows command was started every second).
+- Update check no longer uses the GitHub API, so it does not run into its hourly limit.
+- PC: one Theme setting instead of separate theme and colour.
+
 ## Build 56
 - Smaller downloads: one APK per processor type. In-app updates choose the right one.
 

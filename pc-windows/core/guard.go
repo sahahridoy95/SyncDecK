@@ -3,7 +3,6 @@ package core
 import (
 	"net"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 )
@@ -140,16 +139,13 @@ func levelRank(l string) int {
 // needRank is the lowest level that may call a path.
 func needRank(path string) int {
 	switch {
-	case path == "/api/ctl" || path == "/api/routines" || path == "/api/screen" || strings.HasPrefix(path, "/api/game/"):
+	case path == "/api/ctl" || path == "/api/screen":
 		return 3
 	case path == "/api/upload":
 		return 2
 	}
 	return 1
 }
-
-// loginGuard locks out an address that keeps guessing the FTP or WebDAV password.
-var loginGuard = newPairGuard()
 
 func hostOf(addr string) string {
 	h, _, err := net.SplitHostPort(addr)

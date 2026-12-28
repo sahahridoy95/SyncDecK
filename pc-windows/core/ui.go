@@ -3,10 +3,8 @@ package core
 import (
 	_ "embed"
 	"encoding/json"
-	"fmt"
 	"net"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 )
@@ -186,63 +184,4 @@ func (a *App) uiTransfer(w http.ResponseWriter, r *http.Request) {
 		ok = a.Tr.Control(q.ID, q.Action)
 	}
 	writeJSON(w, 200, map[string]any{"ok": ok})
-}
-
-type healthCheck struct {
-	Name string `json:"name"`
-	OK   bool   `json:"ok"`
-	Note string `json:"note"`
-}
-
-// uiHealth runs a quick self-check of everything the app depends on and fixes what it safely can.
-func (a *App) uiHealth(w http.ResponseWriter, r *http.Request) {
-	var cs []healthCheck
-	add := func(n string, ok bool, note string) { cs = append(cs, healthCheck{n, ok, note}) }
-
-	if _, err := os.Stat(a.Cfg.path); err == nil {
-		add("Settings file", true, "Saved and readable")
-	} else if a.Cfg.Save() == nil {
-		add("Settings file", true, "Was missing, restored")
-	} else {
-		add("Settings file", false, "Cannot write settings")
-	}
-	si := ReadSysInfo()
-	if si.DiskFree >= 0 {
-		add("Free disk space", si.DiskFree > 1<<30, fmt.Sprintf("%d GB free", si.DiskFree>>30))
-	}
-	if si.RAMUsed >= 0 {
-		add("Memory", si.RAMUsed < 92, fmt.Sprintf("%d%% in use", si.RAMUsed))
-	}
-	EnsureFirewall() // re-adds the Windows firewall rule if it went missing
-	add("Network access", true, "Firewall rule checked")
-	a.Cfg.mu.Lock()
-	ids := make([]string, 0, len(a.Cfg.Peers))
-	for id := range a.Cfg.Peers {
-		ids = append(ids, id)
-	}
-	a.Cfg.mu.Unlock()
-	on := 0
-	for _, id := range ids {
-		if a.deviceOnline(id) {
-			on++
-		}
-	}
-	add("Paired devices", len(ids) == 0 || on > 0, fmt.Sprintf("%d of %d online", on, len(ids)))
-	ready, _, _, eerr := EngineStatus()
-	if eerr != "" {
-		add("Video engine", false, eerr)
-	} else {
-		add("Video engine", true, map[bool]string{true: "Ready", false: "Downloads when first needed"}[ready])
-	}
-	good := 0
-	for _, c := range cs {
-		if c.OK {
-			good++
-		}
-	}
-	score := 100
-	if len(cs) > 0 {
-		score = good * 100 / len(cs)
-	}
-	writeJSON(w, 200, map[string]any{"score": score, "checks": cs})
 }

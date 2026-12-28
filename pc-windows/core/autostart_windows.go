@@ -5,6 +5,7 @@ package core
 import (
 	"os"
 	"os/exec"
+	"sync"
 	"syscall"
 )
 
@@ -18,9 +19,26 @@ func reg(args ...string) error {
 
 func AutostartSupported() bool { return true }
 
-func AutostartEnabled() bool { return reg("query", runKey, "/v", "SyncDecK") == nil }
+// The dashboard asks for this on every refresh, so reg.exe is only run once and the answer is kept.
+var autostartCache struct {
+	sync.Mutex
+	known, on bool
+}
+
+func AutostartEnabled() bool {
+	autostartCache.Lock()
+	defer autostartCache.Unlock()
+	if !autostartCache.known {
+		autostartCache.on = reg("query", runKey, "/v", "SyncDecK") == nil
+		autostartCache.known = true
+	}
+	return autostartCache.on
+}
 
 func SetAutostart(on bool) error {
+	autostartCache.Lock()
+	autostartCache.known = false
+	autostartCache.Unlock()
 	if !on {
 		_ = reg("delete", runKey, "/v", "SyncDecK", "/f")
 		return nil

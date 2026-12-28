@@ -11,9 +11,6 @@
 [data-pack=sunset]{--bg:#1B1020;--side:#22132A;--card:#2A1833;--card2:#341F3F;--line:#4A2E55;--tx:#FBEFF4;--mu:#C0A3B8;--ac:#FF8A5B;--on:#2A0E04}
 [data-pack=neon]{--bg:#05080F;--side:#080D18;--card:#0C1322;--card2:#111B30;--line:#1D2C4D;--tx:#E6F4FF;--mu:#7F9AC0;--ac:#C6F432;--on:#141F00}
 [data-pack=festival]{--bg:#1A0A0A;--side:#220D0D;--card:#2B1111;--card2:#361818;--line:#542626;--tx:#FFF4E2;--mu:#D3A98E;--ac:#FFC531;--on:#2A1700}
-#pal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;justify-content:center;align-items:flex-start;padding-top:12vh;z-index:50}
-#pal>div{width:min(520px,92vw);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
-#pal input{width:100%}#pal a{display:block;padding:9px 12px;border-radius:9px;cursor:pointer}#pal a.on,#pal a:hover{background:var(--card2);color:var(--ac)}
 #stm{position:fixed;inset:0;background:var(--bg);display:none;overflow:auto;padding:30px;z-index:40}#stm table{width:100%;max-width:640px;border-collapse:collapse}#stm td,#stm th{border-bottom:1px solid var(--line);padding:8px;text-align:right}#stm td:first-child,#stm th:first-child{text-align:left}
 @media print{body{display:block;background:#fff;color:#000}body>*:not(#stm){display:none!important}#stm{display:block;position:static;background:#fff;color:#000}#stm button{display:none}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;min-height:100vh}
@@ -89,14 +86,8 @@ nav a svg{vertical-align:-4px;margin-right:10px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .map{position:relative;height:320px;perspective:700px}
 .floor{position:absolute;left:8%;right:8%;top:18%;bottom:6%;border-radius:50%;border:2px solid var(--line);background:radial-gradient(circle,var(--card2),transparent 70%);transform:rotateX(55deg)}
-.node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;min-width:92px;max-width:130px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--tx);box-shadow:0 10px 18px rgba(0,0,0,.35);cursor:pointer;overflow:hidden}
-.node i,.easy i{font-style:normal;font-size:24px}.node b{font-size:12px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.node small{color:var(--ok);font-size:11px}
-.node.me{border-color:var(--ac)}.node.off{opacity:.5}
 .easy{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:16px}
 .easy button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:30px 10px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--tx);font-size:22px;box-shadow:0 8px 16px rgba(0,0,0,.3);cursor:pointer}.easy i{font-size:54px}
-#now{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;border:1px solid var(--line);border-radius:30px;padding:9px 22px;color:var(--tx);font-weight:700;cursor:pointer}
-.fly{position:fixed;z-index:60;font-size:34px;pointer-events:none;animation:fly .9s ease-in forwards}@keyframes fly{to{transform:translate(30vw,-60vh) scale(.3) rotate(25deg);opacity:0}}
-@media (prefers-reduced-motion:reduce){.fly{display:none}}
 .lyric{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:10px;font-size:22px;min-height:58px}.lyric small{color:var(--mu);font-size:15px}
 .card.empty::before{content:"";display:block;width:160px;height:80px;margin:0 auto 10px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 80'%3E%3Cg fill='none' stroke='%2322D3EE' stroke-width='3' stroke-linecap='round'%3E%3Crect x='8' y='20' width='54' height='38' rx='5'/%3E%3Cpath d='M22 68h26M35 58v10'/%3E%3Crect x='122' y='16' width='28' height='52' rx='6'/%3E%3Cpath d='M74 40h36' stroke-dasharray='2 9'/%3E%3C/g%3E%3C/svg%3E") no-repeat center}
 </style></head><body>
@@ -112,22 +103,22 @@ nav a svg{vertical-align:-4px;margin-right:10px}
 <div class="modal" id="modal"><div><div id="mt"></div><input id="pin" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="000000"><div class="err" id="err"></div>
 <button id="ok">Pair</button> <button class="ghost" id="cancel">Cancel</button></div></div>
 <div class="modal wide" id="bm"><div><div id="bt" style="font-weight:600"></div><div class="list" id="bl"></div><div class="err" id="be"></div><button class="ghost" id="bc">Close</button></div></div>
-<div id="pal"><div><input type="text" id="palq" placeholder="Type a command..."><div id="pall"></div></div></div><div id="stm"></div>
+
 <script>
 const T="__UI_TOKEN__";const H={"X-UI-Token":T,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);let S=null,cur=null,page="home",remoteId=null,busy=false,lastKey="";
 const icon={pc:"PC",phone:"Phone",tv:"TV"};
-const pages=[["home","Devices"],["easy","Easy"],["share","Files"],["play","Play"],["control","Control"],["board","Board"],["auto","Routines"],["media","Library"],["room","Live room"],["draw","Draw"],["settings","Settings"]];let sub="remote";
+const pages=[["home","Devices"],["share","Files"],["control","Control"],["settings","Settings"]];let sub="remote";
 async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:H,body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
 function btn(t,fn,c){const b=el("button",c||"",t);b.onclick=fn;return b}
 function applyTheme(){if(!S)return;const m=S.settings.mode;const dark=m=="dark"||(m=="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.mode=dark?"dark":"light";document.documentElement.dataset.accent=S.settings.accent;document.documentElement.dataset.pack=getPack()}
-function getPack(){let p="";try{p=localStorage.getItem("pack")||""}catch(e){p=window.pk||""}if(!p){const d=new Date(),k=(d.getMonth()+1)+"-"+d.getDate();if(["2-21","3-26","4-14","12-16"].includes(k))return"festival"}return p==="none"?"":p}
+function getPack(){let p="";try{p=localStorage.getItem("pack")||""}catch(e){p=window.pk||""}return["amoled","paper","sunset","neon"].includes(p)?p:""}
+async function setTheme(k){const plain=["auto","light","dark"].includes(k);const mode=plain?k:k=="paper"?"light":"dark";window.pk=plain?"none":k;try{localStorage.setItem("pack",window.pk)}catch(e){}S.settings.mode=mode;S.settings.accent="cyan";applyTheme();render();await api("/ui/settings",{mode:mode,accent:"cyan"})}
 function setText(z){window.tz=z;try{localStorage.setItem("textsize",z)}catch(e){}applyText();render()}
 function getText(){try{return localStorage.getItem("textsize")||"1"}catch(e){return window.tz||"1"}}
 function applyText(){document.body.style.zoom=getText()}
-function setPack(p){window.pk=p;try{localStorage.setItem("pack",p)}catch(e){}applyTheme();render()}
-const NI={home:"M4 11l8-7 8 7v9h-5v-6H9v6H4z",share:"M3 6h6l2 2h10v11H3z",play:"M7 5l12 7-12 7z",control:"M7 3h10v18H7zM10 7h4M10 17h4",board:"M4 4h16v16H4zM8 9h8M8 13h5",auto:"M13 2L5 14h6l-1 8 9-13h-6z",media:"M4 5h16v14H4zM4 15l5-4 4 3 3-2 4 3",room:"M8 11a3 3 0 100-6 3 3 0 000 6zM2 20c0-4 3-6 6-6s6 2 6 6M17 11a2.5 2.5 0 100-5M16 14c3 0 6 2 6 6",draw:"M4 20l4-1L19 8l-3-3L5 16z",settings:"M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"};
+const NI={home:"M4 11l8-7 8 7v9h-5v-6H9v6H4z",share:"M3 6h6l2 2h10v11H3z",control:"M7 3h10v18H7zM10 7h4M10 17h4",settings:"M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"};
 const navIcon=k=>'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(NI[k]||NI.home)+'"/></svg>';
 function go(k){const pg=$("page");pg.classList.add("enter");setTimeout(()=>pg.classList.remove("enter"),400);page=k;lastKey="";buildNav();render()}
 function buildNav(){const n=$("nav");n.innerHTML="";pages.forEach(([k,t])=>{const a=el("a",k==page?"on":"",t);a.insertAdjacentHTML("afterbegin",navIcon(k));a.onclick=()=>go(k);n.appendChild(a)})}
@@ -135,7 +126,7 @@ const paired=()=>(S.online||[]).filter(d=>d.paired);
 
 function devCard(d,online){const e=el("div","dev"+(online?"":" off"));const t=el("div","top");
 const av=el("div","av "+d.type,({pc:"PC",phone:"PH",tv:"TV"})[d.type]||"?");if(d.color){av.style.background=d.color;av.style.color="#fff"}t.appendChild(av);
-const n=el("div","n",d.nick||d.name);n.style.fontWeight="600";face(av,d);n.appendChild(el("span","",(icon[d.type]||d.type)+(online&&d.ip?"  -  "+d.ip:"  -  offline")));t.appendChild(n);
+const n=el("div","n",d.nick||d.name);n.style.fontWeight="600";n.appendChild(el("span","",(icon[d.type]||d.type)+(online&&d.ip?"  -  "+d.ip:"  -  offline")));t.appendChild(n);
 t.appendChild(el("span","pill"+(d.paired&&online?" ok":""),d.paired?(online?"Connected":"Paired"):"New"));e.appendChild(t);
 const a=el("div","acts");
 if(d.paired&&online){a.appendChild(btn("Files",()=>openBrowse(d,"",""),"sm"));
@@ -166,13 +157,7 @@ else{const row=add(en.name,fmt(en.size),null);const bs=el("span");bs.style.cssTe
 if(media.test(en.name))bs.appendChild(btn("Play",async()=>{const u=await api("/ui/playurl?id="+d.id+"&share="+encodeURIComponent(share)+"&path="+encodeURIComponent(rel));if(u.ok)window.open(u.j.url,"_blank")},"sm"));
 bs.appendChild(btn("Download",async()=>{const x=await api("/ui/download",{id:d.id,share,path:rel});$("be").textContent=x.ok?"Started. See Devices page, Transfers.":(x.j.error||"Failed")},"sm ghost"));row.appendChild(bs)}})}
 
-let q="",health=null,junk=null;
 function greet(){const h=new Date().getHours();return h<5?"Good night":h<12?"Good morning":h<17?"Good afternoon":"Good evening"}
-function dur(sec){if(sec<0)return"-";const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);return d?d+"d "+h+"h":h?h+"h "+m+"m":m+"m"}
-function ring(pct,label,sub,color){const w=el("div","ring");const r=34,c=2*Math.PI*r,v=pct<0?0:Math.min(100,pct);
-w.innerHTML='<svg width="92" height="92" viewBox="0 0 92 92"><circle cx="46" cy="46" r="'+r+'" fill="none" stroke="var(--card2)" stroke-width="9"/><circle cx="46" cy="46" r="'+r+'" fill="none" stroke="'+(color||"var(--ac)")+'" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(c*v/100)+' '+c+'" transform="rotate(-90 46 46)"/></svg>';
-const t=el("b","",pct<0?"n/a":pct+"%");w.appendChild(t);w.appendChild(el("span","",label));if(sub)w.appendChild(el("em","",sub));return w}
-function weekChart(wk){const mx=Math.max(1,...wk.map(d=>d.in+d.out));const c=el("div","wk");wk.forEach(d=>{const col=el("div","col");const bi=el("i","bi");bi.style.height=Math.round(d.in*60/mx)+"px";const bo=el("i","bo");bo.style.height=Math.round(d.out*60/mx)+"px";col.title=d.day+": got "+fmt(d.in)+", sent "+fmt(d.out);const st=el("div","stk");st.appendChild(bo);st.appendChild(bi);col.appendChild(st);col.appendChild(el("span","",d.day));c.appendChild(col)});return c}
 function sp(n){return fmt(n)+"/s"}
 function trRow(x){const e=el("div","trow");const live=x.status=="active"||x.status=="paused";
 const pc=x.total>0?Math.min(100,x.done*100/x.total):(x.status=="done"?100:0);
@@ -185,68 +170,28 @@ const ac=el("div","acts");ac.style.marginTop="6px";
 const tc=async a=>{await api("/ui/transfer",{id:x.id,action:a});lastKey="";tick()};
 if(live){ac.appendChild(btn(x.status=="paused"?"Resume":"Pause",()=>tc(x.status=="paused"?"resume":"pause"),"sm ghost"));ac.appendChild(btn("Cancel",()=>tc("cancel"),"sm ghost"))}
 else ac.appendChild(btn("Remove",()=>tc("clear"),"sm ghost"));e.appendChild(ac);return e}
-async function runHealth(){health={score:-1,checks:[]};lastKey="";render();const r=await api("/ui/health");if(r.ok)health=r.j;lastKey="";render()}
 function renderHome(){const p=$("page");p.innerHTML="";
-const sy=S.sys||{},stt=S.stats||{week:[],fav:{}};
 const on=(S.online||[]).length,pr=paired().length,act=(S.transfers||[]).filter(x=>x.status=="active"||x.status=="paused").length;
 const hr=new Date().getHours(),h=el("div","hero "+(hr<5?"night":hr<12?"morning":hr<17?"day":hr<21?"evening":"night"));const hd=el("div");hd.appendChild(el("h1","",greet()+", "+S.self.name));hd.appendChild(el("div","",on+" device"+(on==1?"":"s")+" online - everything stays on your Wi-Fi."));h.appendChild(hd);p.appendChild(h);
-const se=el("input");se.type="text";se.placeholder="Search devices, pages, commands";se.value=q;se.className="srch";
-se.oninput=()=>{q=se.value;renderHome();const n=$("page").querySelector(".srch");n.focus();n.setSelectionRange(q.length,q.length)};p.appendChild(se);
-const ql=q.trim().toLowerCase();
-if(ql){const hits=[["Devices","home"],["Control (remote, mouse, keyboard)","control"],["Files (share, FTP, WebDAV)","share"],["Play (watch screen, game pad)","play"],["Clean junk","home"],["Settings (theme, speed, schedule)","settings"],["Updates","settings"]].filter(x=>x[0].toLowerCase().includes(ql));
-if(hits.length){const c=el("div","card");c.appendChild(el("h2","","Go to"));hits.forEach(x=>{const a=el("div","item",x[0]);a.onclick=()=>{q="";go(x[1])};c.appendChild(a)});p.appendChild(c)}}
 const st=el("div","stats");[[on,"Online now"],[pr,"Connected"],[(S.offline||[]).length,"Offline"],[act,"Transfers running"]].forEach(([n,t])=>{const c=el("div","stat");c.appendChild(el("b","",String(n)));c.appendChild(el("span","",t));st.appendChild(c)});p.appendChild(st);
-if(!ql){p.appendChild(mapCard());p.appendChild(shareCard())}
-const g=el("div","devs");const match=d=>!ql||(d.nick||d.name).toLowerCase().includes(ql)||d.name.toLowerCase().includes(ql)||(d.type||"").includes(ql);
+const g=el("div","devs");const match=()=>true;
 (S.online||[]).filter(match).forEach(d=>g.appendChild(devCard(d,true)));(S.offline||[]).filter(match).forEach(d=>g.appendChild(devCard(d,false)));p.appendChild(g);
-if(!g.children.length)p.appendChild(el("div","card empty",ql?"Nothing matches.":"Looking for devices. Open SyncDecK on another device on this Wi-Fi."));
-if((S.offline||[]).length&&!ql){const x=btn("Clear "+S.offline.length+" offline device(s) from history",async()=>{if(confirm("Forget all offline devices?")){await api("/ui/forget",{offline:true});lastKey="";tick()}},"ghost sm");x.style.marginBottom="16px";p.appendChild(x)}
-const gc=el("div","card");gc.appendChild(el("h2","","This PC"));const rr=el("div","rings");
-rr.appendChild(ring(sy.cpu==null?-1:sy.cpu,"CPU"));rr.appendChild(ring(sy.ramUsed==null?-1:sy.ramUsed,"Memory",sy.ramTotal>0?fmt(sy.ramTotal):""));
-const dp=sy.diskTotal>0?Math.round((sy.diskTotal-sy.diskFree)*100/sy.diskTotal):-1;rr.appendChild(ring(dp,"Disk",sy.diskFree>=0?fmt(sy.diskFree)+" free":""));
-const up=el("div","ring");up.appendChild(el("b","",dur(sy.uptime==null?-1:sy.uptime)));up.appendChild(el("span","","PC uptime"));up.appendChild(el("em","","App "+dur(stt.uptime||0)));rr.appendChild(up);gc.appendChild(rr);p.appendChild(gc);
-const wc=el("div","card");wc.appendChild(el("h2","","Data this week"));
-const sm=el("div","lg");sm.appendChild(el("span","pill go","Today got "+fmt(stt.todayIn||0)));sm.appendChild(el("span","pill","Today sent "+fmt(stt.todayOut||0)));sm.appendChild(el("span","pill","Average speed "+sp(stt.avgSpeed||0)));wc.appendChild(sm);
-wc.appendChild(weekChart(stt.week||[]));wc.appendChild(btn("Save as picture",weekPicture,"ghost sm"));wc.appendChild(el("div","lbl","This week: got "+fmt(stt.weekIn||0)+", sent "+fmt(stt.weekOut||0)+", "+(stt.weekFiles||0)+" file(s)"+(stt.busiest?". Busiest day: "+stt.busiest+".":"")));wc.appendChild(el("div","lbl","Dark bar = received, light bar = sent"));p.appendChild(wc);
-const jc=el("div","card");jc.appendChild(el("h2","","Cleaner"));
-if(junk==null){jc.appendChild(el("div","empty","Finds old temporary files (older than 2 days) in this PC's temp folder. Nothing is deleted until you confirm."));jc.appendChild(btn("Scan",async()=>{const r=await api("/ui/junk");junk=r.j;lastKey="";render()}))}
-else if(!junk.count)jc.appendChild(el("div","empty",junk.msg||"No old temporary files found."));
-else{jc.appendChild(el("div","",junk.count+" old file(s), "+fmt(junk.bytes)+" can be removed."));const b3=btn("Clean now",async()=>{if(!confirm("Delete "+junk.count+" old temporary files ("+fmt(junk.bytes)+")?"))return;const r=await api("/ui/junk",{});junk={count:0,bytes:0,msg:"Cleaned "+r.j.deleted+" file(s), freed "+fmt(r.j.freed||0)+"."};lastKey="";render()});b3.style.marginTop="8px";jc.appendChild(b3)}
-const fm=btn("Free app memory",async()=>{const r=await api("/ui/freemem",{});fm.textContent="Freed "+fmt(r.j.freed||0)+" (only SyncDecK's own memory)"},"ghost sm");fm.style.marginTop="8px";fm.style.marginLeft="8px";jc.appendChild(fm);
-p.appendChild(jc);
-const hc=el("div","card");hc.appendChild(el("h2","","App health"));
-if(!health){hc.appendChild(el("div","empty","Checks settings, disk, memory, network rules and paired devices, and fixes what it safely can."));hc.appendChild(btn("Check now",runHealth))}
-else if(health.score<0)hc.appendChild(el("div","empty","Checking..."));
-else{const hr=el("div","lg");hr.appendChild(ring(health.score,"Health",null,health.score>=80?"var(--ok)":"var(--bad)"));const l=el("div");l.style.flex="1";health.checks.forEach(c=>{const r=el("div","");r.appendChild(el("span","tag",c.ok?"OK  ":"Check  "));r.lastChild.style.color=c.ok?"var(--ok)":"var(--bad)";r.appendChild(document.createTextNode(c.name+" - "+c.note));l.appendChild(r)});hr.appendChild(l);hc.appendChild(hr);const b2=btn("Check again",runHealth,"ghost sm");b2.style.marginTop="10px";hc.appendChild(b2)}
-p.appendChild(hc);
+if(!g.children.length)p.appendChild(el("div","card empty","Looking for devices. Open SyncDecK on another device on this Wi-Fi."));
+if((S.offline||[]).length){const x=btn("Clear "+S.offline.length+" offline device(s) from history",async()=>{if(confirm("Forget all offline devices?")){await api("/ui/forget",{offline:true});lastKey="";tick()}},"ghost sm");x.style.marginBottom="16px";p.appendChild(x)}
 const t=el("div","card");const th=el("div","lg");th.appendChild(el("h2","","Transfer center"));th.firstChild.style.flex="1";th.firstChild.style.margin="0";
 if((S.transfers||[]).some(x=>x.status!="active"&&x.status!="paused"))th.appendChild(btn("Clear finished",async()=>{await api("/ui/transfer",{action:"clear-all"});lastKey="";tick()},"sm ghost"));t.appendChild(th);
 (S.transfers||[]).forEach(x=>t.appendChild(trRow(x)));
-if(!(S.transfers||[]).length)t.appendChild(el("div","empty","No transfers yet."));p.appendChild(t);arrange()}
+if(!(S.transfers||[]).length)t.appendChild(el("div","empty","No transfers yet."));p.appendChild(t)}
 
 function renderControl(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Control"));const d=paired();
 if(!d.length){p.appendChild(el("div","card empty","Pair with a device first (Devices page)."));return}
 if(!remoteId||!d.find(x=>x.id==remoteId))remoteId=d[0].id;
 const top=el("div","lg");top.style.marginBottom="14px";top.appendChild(devPicker(v=>{remoteId=v},remoteId));
-top.appendChild(btn("Test my controls",runCtlTest,"sm ghost"));
 const er=el("span","err");er.id="rerr";top.appendChild(er);p.appendChild(top);
-const box=el("div");p.appendChild(box);if(ctlTest){const c=el("div","card");c.appendChild(el("h2","","Control test"));c.appendChild(el("div","",ctlTest));box.appendChild(c)}renderRemote(box);renderTools(box);renderPins(box)}
+const box=el("div");p.appendChild(box);renderRemote(box);renderScreen(box);renderTools(box)}
 function renderTools(box){const c=el("div","card");c.appendChild(el("h2","","Sleep timer and links"));
 let r=el("div","lg");r.appendChild(el("span","lbl","Sleep in"));[[15,"15 min"],[30,"30 min"],[60,"1 hour"],[0,"Cancel"]].forEach(([m,t])=>{const x=el("div","chip",t);x.onclick=async()=>{const j=await ctl({a:"sleeptimer",n:m,k:"sleep"});if(j.ok!==false)$("rerr").textContent=m?"Sleep timer set. It waits while a transfer runs.":"Sleep timer cancelled"};r.appendChild(x)});c.appendChild(r);
 r=el("div","lg");r.style.marginTop="12px";const u=el("input");u.type="text";u.placeholder="https://... open this link on the device";u.style.width="70%";r.appendChild(u);r.appendChild(btn("Open",async()=>{if(u.value.trim()){const j=await ctl({a:"open.url",s:u.value.trim()});if(j.ok!==false)$("rerr").textContent="Opened"}},"sm"));c.appendChild(r);box.appendChild(c)}
-async function renderPins(box){const c=el("div","card");c.appendChild(el("h2","","Pinned texts"));const r=await api("/ui/pins");const list=(r.j&&r.j.pins)||[];
-const add=el("input");add.type="text";add.placeholder="Pin a text (address, link, code...)";add.style.width="70%";c.appendChild(add);c.appendChild(btn("Pin",async()=>{if(add.value.trim()){await api("/ui/pins",{add:add.value});lastKey="";render()}},"sm"));
-list.forEach((t,i)=>{const row=el("div","row");row.appendChild(el("div","n",t.length>80?t.slice(0,80)+"...":t));row.appendChild(btn("Send",async()=>{const x=await api("/ui/pins",{send:{id:remoteId,text:t}});$("rerr").textContent=x.ok?"Sent to the device clipboard":(x.j.error||"Failed")},"sm ghost"));row.appendChild(btn("Remove",async()=>{await api("/ui/pins",{del:i});lastKey="";render()},"sm ghost"));c.appendChild(row)});
-if(!list.length)c.appendChild(el("div","empty","Nothing pinned yet."));box.appendChild(c)}
-function renderPlay(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Play"));const d=paired();
-if(!d.length){p.appendChild(el("div","card empty","Pair with a device first (Devices page)."));return}
-if(!remoteId||!d.find(x=>x.id==remoteId))remoteId=d[0].id;
-const top=el("div","lg");top.style.marginBottom="14px";top.appendChild(devPicker(v=>{remoteId=v},remoteId));const er=el("span","err");er.id="rerr";top.appendChild(er);p.appendChild(top);
-const box=el("div");p.appendChild(box);renderScreen(box)}
-let ctlTest="";
-async function runCtlTest(){ctlTest="Testing...";lastKey="";render();const r=await api("/ui/ctltest",{id:remoteId});const j=r.j||{};const st=j.state||{};
-ctlTest=!r.ok||!j.ok?(j.error||"The test failed"):"Reply time "+j.avg+" ms (slowest "+j.max+" ms) - "+(j.avg<40?"excellent":j.avg<100?"good":"slow, move closer to the router")+". Keyboard and mouse: "+(st.canInject?"yes":"no")+". Game pad: "+(st.canGame?"yes":"no")+". Screen: "+(st.canScreen||st.platform=="windows"?"yes":"no")+".";lastKey="";render()}
-
 async function ctl(o){const r=await api("/ui/ctl",Object.assign({id:remoteId},o));const j=r.j||{};$("rerr").textContent=(!r.ok||j.ok===false)?(j.error||"That device cannot do this"):"";return j}
 function devPicker(cb,sel){const s=el("select");paired().forEach(x=>{const o=el("option","",x.name);o.value=x.id;s.appendChild(o)});if(sel)s.value=sel;s.onchange=()=>cb(s.value);return s}
 function renderRemote(p){const g=(title,items)=>{const c=el("div","card");c.appendChild(el("h2","",title));const gr=el("div","grid");items.forEach(([t,fn])=>gr.appendChild(btn(t,fn,"pad")));c.appendChild(gr);p.appendChild(c)};
@@ -280,13 +225,9 @@ c.appendChild(r);p.appendChild(c)}
 
 function toggle(on,fn){const s=el("div","sw"+(on?" on":""));s.appendChild(el("i"));s.onclick=fn;return s}
 function renderSettings(){if(!secEv.length&&!window.secLoaded){window.secLoaded=1;loadSec().then(()=>{if(page=="settings")render()})}const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Settings"));const st=S.settings;
-let c=el("div","card");c.appendChild(el("h2","","Look"));let r=el("div","lg");
-[["auto","Auto"],["dark","Dark"],["light","Light"]].forEach(([k,t])=>{const x=el("div","chip"+(st.mode==k?" on":""),t);x.onclick=async()=>{await api("/ui/settings",{mode:k});st.mode=k;applyTheme();render()};r.appendChild(x)});c.appendChild(r);
-r=el("div","lg");r.style.marginTop="12px";r.appendChild(el("span","lbl","Text size"));[["1","Normal"],["1.2","Large"]].forEach(([k,t])=>{const x=el("div","chip"+(getText()==k?" on":""),t);x.onclick=()=>setText(k);r.appendChild(x)});c.appendChild(r);
-r=el("div","lg");r.style.marginTop="12px";r.appendChild(el("span","lbl","Colour"));
-const pr=el("div","lg");pr.style.marginTop="10px";[["none","Classic"],["amoled","AMOLED"],["paper","Paper"],["sunset","Sunset"],["neon","Neon"],["festival","Festival"]].forEach(([k,t])=>{const x=el("div","chip"+((getPack()||"none")==k?" on":""),t);x.onclick=()=>setPack(k);pr.appendChild(x)});c.appendChild(pr);
-[["cyan","#22D3EE"],["green","#22C55E"],["violet","#8B5CF6"],["orange","#F59E0B"],["blue","#3B82F6"]].forEach(([k,col])=>{const x=el("div","sw-c"+(st.accent==k?" on":""));x.style.background=col;x.onclick=async()=>{myColour("");await api("/ui/settings",{accent:k});st.accent=k;applyTheme();render()};r.appendChild(x)});c.appendChild(r);p.appendChild(c);
-{const own=el("input");own.type="color";own.title="Your own colour";own.className="sw-c";own.value="#22d3ee";own.oninput=()=>myColour(own.value);r.appendChild(own)}
+let c=el("div","card");c.appendChild(el("h2","","Theme"));let r=el("div","lg");
+[["auto","Auto"],["light","Light"],["dark","Dark"],["amoled","AMOLED"],["paper","Paper"],["sunset","Sunset"],["neon","Neon"]].forEach(([k,t])=>{const x=el("div","chip"+((getPack()||st.mode)==k?" on":""),t);x.onclick=()=>setTheme(k);r.appendChild(x)});c.appendChild(r);
+r=el("div","lg");r.style.marginTop="12px";r.appendChild(el("span","lbl","Text size"));[["1","Normal"],["1.2","Large"]].forEach(([k,t])=>{const x=el("div","chip"+(getText()==k?" on":""),t);x.onclick=()=>setText(k);r.appendChild(x)});c.appendChild(r);c.appendChild(r);p.appendChild(c);
 c=el("div","card");c.appendChild(el("h2","","Power"));r=el("div","lg");r.appendChild(toggle(!st.paused,async()=>{await api("/ui/settings",{paused:!st.paused});st.paused=!st.paused;render()}));
 r.appendChild(el("div","",st.paused?"SyncDecK is off. Other devices cannot see or reach this PC.":"SyncDecK is on."));c.appendChild(r);
 r=el("div","lg");r.style.marginTop="14px";r.appendChild(toggle(st.schedOn,async()=>{await api("/ui/settings",{schedOn:!st.schedOn});st.schedOn=!st.schedOn;render()}));r.appendChild(el("div","","Switch off automatically between"));
@@ -300,19 +241,8 @@ const f=el("div","card");f.appendChild(el("h2","","Folders this PC shares"));
 (S.shares||[]).forEach(x=>{const e=el("div","row");const n=el("div","n",x.name);n.appendChild(el("span","",x.path));e.appendChild(n);e.appendChild(btn("Remove",async()=>{await api("/ui/share/remove",{id:x.id});renderShare()},"ghost sm"));f.appendChild(e)});
 if(!(S.shares||[]).length)f.appendChild(el("div","empty","Nothing shared yet."));
 f.appendChild(btn("Add folder",async()=>{const r=await api("/ui/share/add",{});if(!r.ok)alert(r.j.error||"Failed");else{await tick();renderShare()}},"sm"));p.appendChild(f);
-const r=await api("/ui/svc");const s=r.j||{};
-p.appendChild(el("div","err","Anything here is open to everyone on your Wi-Fi who knows the password. Stop a service when you are done."));
-[["ftp","FTP","Any FTP app, player or file manager can open your shared folders."],["dav","Network drive (WebDAV)","Map your shared folders as a drive in Windows Explorer, or open them from a phone."],["dlna","TV media (DLNA)","Samsung, LG, Sony TVs and VLC see your videos, music and photos. No password."]].forEach(([k,t,h])=>{
-const c=el("div","card");c.appendChild(el("h2","",t));c.appendChild(el("div","",h));const on=s[k]&&s[k].on;
-const row=el("div","lg");row.style.marginTop="10px";
-row.appendChild(btn(on?"Stop":"Start",async()=>{const x=await api("/ui/svc",{kind:k,on:!on});if(x.j&&x.j.ok===false)alert(x.j.error);renderShare()},on?"ghost":""));
-if(on){row.appendChild(el("b","",s[k].url))}c.appendChild(row);
-if(on&&k!="dlna"){c.appendChild(el("div","","User: "+s.user+"   Password: "+s.pass))}
-p.appendChild(c)});
-let c=el("div","card");c.appendChild(el("h2","","Other devices may"));let r2=el("div","lg");
-[[false,"Only read"],[true,"Read and change files"]].forEach(([v,t])=>{const x=el("div","chip"+(!!s.write==v?" on":""),t);x.onclick=async()=>{await api("/ui/svc",{write:v});renderShare()};r2.appendChild(x)});c.appendChild(r2);p.appendChild(c);
 c=el("div","card");c.appendChild(el("h2","","Guest drop link"));c.appendChild(el("div","","Someone without the app can send files to this PC from their browser for 30 minutes."));
-const g=el("div","lg");g.style.marginTop="10px";const out=el("b","");g.appendChild(btn("Make a link",async()=>{const x=await api("/ui/svc",{guest:30});if(x.j&&x.j.url){out.textContent=x.j.url;const q=await api("/ui/qr?t="+encodeURIComponent(x.j.url));if(q.ok){qrBox.innerHTML="";const im=el("img");im.width=200;im.height=200;im.alt="QR code for the guest link";im.src="data:image/svg+xml;utf8,"+encodeURIComponent(q.j.svg);qrBox.appendChild(im);qrBox.appendChild(el("div","lbl","Scan with a phone camera"))}}else out.textContent="Could not make a link"}));g.appendChild(out);c.appendChild(g);const qrBox=el("div");qrBox.style.marginTop="10px";c.appendChild(qrBox);p.appendChild(c)}
+const g=el("div","lg");g.style.marginTop="10px";const out=el("b","");g.appendChild(btn("Make a link",async()=>{const x=await api("/ui/guest",{guest:30});if(x.j&&x.j.url){out.textContent=x.j.url;const q=await api("/ui/qr?t="+encodeURIComponent(x.j.url));if(q.ok){qrBox.innerHTML="";const im=el("img");im.width=200;im.height=200;im.alt="QR code for the guest link";im.src="data:image/svg+xml;utf8,"+encodeURIComponent(q.j.svg);qrBox.appendChild(im);qrBox.appendChild(el("div","lbl","Scan with a phone camera"))}}else out.textContent="Could not make a link"}));g.appendChild(out);c.appendChild(g);const qrBox=el("div");qrBox.style.marginTop="10px";c.appendChild(qrBox);p.appendChild(c)}
 let secEv=[];async function loadSec(){const r=await api("/ui/seclog");if(r.ok&&r.j){secEv=r.j.events||[]}}
 function secCard(p){const c=el("div","card");c.appendChild(el("h2","","Security Center"));
 const all=[...(S.online||[]).filter(d=>d.paired),...(S.offline||[])];const full=all.filter(d=>(d.level||"all")=="all").length;
@@ -327,147 +257,17 @@ const out=el("div","empty");out.style.marginTop="12px";const bar=el("div","prog"
 const watch=async()=>{for(;;){const r=await api("/ui/update?status=1");const j=r.j||{};bar.style.display="block";fill.style.width=(j.pct||0)+"%";if(j.error){out.textContent="Update failed: "+j.error;bar.style.display="none";return}out.textContent=(j.text||"Downloading")+"  "+(j.pct||0)+"%";if(!j.busy&&(j.pct||0)<100)return;await new Promise(z=>setTimeout(z,500))}};
 const b=btn("Check for updates",async()=>{out.textContent="Checking...";const r=await api("/ui/update");const j=r.j;out.textContent=!j.ok?j.error:(j.newer?"A new version is available.":"You have the latest version.");if(j.ok&&j.newer){const u=btn("Update now",async()=>{u.disabled=true;out.textContent="Starting...";await api("/ui/update?apply=1",{});watch()});u.style.marginTop="10px";c.appendChild(u)}});b.style.marginTop="14px";c.appendChild(b);c.appendChild(out);c.appendChild(bar);p.appendChild(c)}
 
-function render(){if(!S)return;({home:renderHome,control:renderControl,play:renderPlay,share:renderShare,settings:renderSettings,board:renderBoard,auto:renderRoutines,media:renderLibrary,draw:renderDraw,room:renderRoom,easy:renderEasy})[page]()}
-async function tick(){if(busy)return;busy=true;try{const r=await api("/ui/state");if(!r.ok)return;S=demoState(r.j);applyTheme();myColour();
+function render(){if(!S)return;({home:renderHome,control:renderControl,share:renderShare,settings:renderSettings})[page]()}
+async function tick(){if(busy)return;busy=true;try{const r=await api("/ui/state");if(!r.ok)return;S=r.j;applyTheme();
 $("me").textContent=S.self.name;$("stDot").className="dotl"+(S.settings.active?"":" off");$("stTxt").textContent=S.settings.active?"On":"Off";
 $("banner").style.display=S.pending?"block":"none";if(S.pending)$("code").textContent=S.pending.code.replace(/(\d{3})(\d{3})/,"$1 $2");
-noticeNew();nowPill();
+noticeNew();
 // Redraw only pages that show live data, so inputs are not reset while you use them.
-const key=page+"|"+(page=="home"?JSON.stringify([S.online,S.offline,S.transfers,S.shares,q?"":Math.floor(Date.now()/5000)]):(page=="control")?paired().map(d=>d.id).join():"");
+const key=page+"|"+(page=="home"?JSON.stringify([S.online,S.offline,S.transfers]):(page=="control")?paired().map(d=>d.id).join():"");
 if(key!=lastKey){lastKey=key;render()}}finally{busy=false}}
 function noticeNew(){let k;try{k=JSON.parse(localStorage.getItem("seen")||"null")}catch(e){k=window.seen||null}const have=new Set(paired().map(d=>d.id));const fresh=(S.online||[]).filter(d=>!have.has(d.id)&&!(k||[]).includes(d.id));if(!fresh.length&&k)return;const all=(k||[]).concat(fresh.map(d=>d.id)).slice(-200);window.seen=all;try{localStorage.setItem("seen",JSON.stringify(all))}catch(e){}if(k&&fresh.length){const t=el("div","card","New device on your Wi-Fi: "+fresh.map(d=>d.name).join(", "));t.style.cssText="position:fixed;right:16px;bottom:16px;z-index:50;max-width:320px";t.onclick=()=>t.remove();document.body.appendChild(t);setTimeout(()=>t.remove(),12000)}}
-const mb=b=>b>=1073741824?(b/1073741824).toFixed(2)+" GB":(b/1048576).toFixed(1)+" MB";
-async function statement(){const r=await api("/ui/statement");const days=(r.j&&r.j.days)||{};const x=$("stm");x.innerHTML="";const month=new Date().toLocaleDateString("en-CA").slice(0,7);const keys=Object.keys(days).filter(k=>k.startsWith(month)).sort();let i=0,o=0,f=0;
-x.appendChild(el("h1","","SyncDecK statement "+month));const t=el("table");const row=(v,th)=>{const tr=el("tr");v.forEach(c=>tr.appendChild(el(th?"th":"td","",c)));t.appendChild(tr)};row(["Date","Received","Sent","Files"],1);keys.forEach(k=>{const d=days[k];i+=d.in;o+=d.out;f+=d.files;row([k,mb(d.in),mb(d.out),String(d.files)])});row(["Total",mb(i),mb(o),String(f)],1);
-x.appendChild(el("h2","",mb(i+o)+" moved this month"));if(keys.length){const top=keys.reduce((a,b)=>days[b].in+days[b].out>days[a].in+days[a].out?b:a);x.appendChild(el("h2","","Busiest day "+top+"  •  "+keys.length+" active days  •  "+f+" files"))}x.appendChild(t);x.appendChild(btn("Print or save as PDF",()=>window.print()));x.appendChild(btn("Close",()=>{x.style.display="none"},"ghost"));x.style.display="block"}
-const KINDS=[["note","Notice"],["event","Calendar"],["remind","Reminder"]];
-let bItems=[],bKind="note",bText="",bAt="",bAsk=0,bMsg="",bkState={},bSeen=new Set();
-async function boardOp(o){const r=await api("/ui/board",o);if(r.ok){bItems=r.j.items||[]}else bMsg=(r.j&&r.j.error)||"Could not save";render()}
-async function loadBoard(){await loadSec();const r=await api("/ui/board");if(r.ok)bItems=r.j.items||[];const k=await api("/ui/backup");if(k.ok)bkState=k.j.state||{}}
-const when=t=>new Date(t*1000).toLocaleString([], {day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
-function renderBoard(){if(!bAsk){bAsk=1;loadBoard().then(()=>{if(page=="board")render()})}const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Home board"));
-let c=el("div","card");let r=el("div","lg");KINDS.forEach(([k,t])=>{const x=el("div","chip"+(bKind==k?" on":""),t);x.onclick=()=>{bKind=k;render()};r.appendChild(x)});c.appendChild(r);
-r=el("div","lg");r.style.marginTop="10px";const i=el("input");i.type="text";i.className="srch";i.maxLength=300;i.placeholder="Write here";i.value=bText;i.oninput=()=>bText=i.value;r.appendChild(i);
-let d=null;if(bKind=="event"||bKind=="remind"){d=el("input");d.type="datetime-local";d.value=bAt;d.oninput=()=>bAt=d.value;r.appendChild(d)}
-const add=()=>{if(!bText.trim())return;const at=d&&bAt?Math.floor(new Date(bAt).getTime()/1000):0;if(bKind=="remind"&&!at){bMsg="Pick a date and time for the reminder";render();return}bMsg="";const t=bText;bText="";boardOp({op:"add",kind:bKind,text:t,at:at})};
-i.onkeydown=e=>{if(e.key=="Enter")add()};r.appendChild(btn("Add",add));c.appendChild(r);if(bMsg)c.appendChild(el("div","empty",bMsg));p.appendChild(c);
-const now=Date.now()/1000;KINDS.forEach(([k,t])=>{const l=bItems.filter(x=>x.kind==k).sort((a,b)=>(a.done-b.done)||((a.at||0)-(b.at||0)));if(!l.length)return;const c=el("div","card");c.appendChild(el("h2","",t));l.forEach(x=>{const r=el("div","lg");r.style.marginBottom="6px";const tx=el("span","",x.text);tx.style.flex="1";if(x.done){tx.style.textDecoration="line-through";tx.style.opacity=".5"}r.appendChild(tx);if(x.at)r.appendChild(el("span","tag",(k=="remind"&&!x.done&&x.at<=now?"Due now  ":"")+when(x.at)));r.appendChild(btn(x.done?"Undo":"Done",()=>boardOp({op:"toggle",id:x.id}),"ghost sm"));r.appendChild(btn("Remove",()=>boardOp({op:"del",id:x.id}),"ghost sm"));c.appendChild(r)});p.appendChild(c)});
-if(!bItems.length)p.appendChild(el("div","empty","Nothing on the board yet. Paired phones and TVs see the same list."));
-c=el("div","card");c.appendChild(el("h2","","Daily backup"));c.appendChild(el("div","empty",bkState.dir?bkState.dir+(bkState.last?"  •  last: "+when(bkState.last):"  •  not backed up yet"):"Pick a folder. A new copy is made every day in Downloads\\SyncDecK\\Backups and the newest 5 are kept."));if(bkState.err)c.appendChild(el("div","empty",bkState.err));
-r=el("div","lg");const bk=async op=>{const x=await api("/ui/backup",{op:op});if(x.ok)bkState=x.j.state||{};else bkState.err=(x.j&&x.j.error)||"Failed";render()};r.appendChild(btn("Choose folder",()=>bk("pick")));if(bkState.dir){r.appendChild(btn("Back up now",()=>bk("now"),"ghost"));r.appendChild(btn("Stop backing up",()=>bk("stop"),"ghost"))}c.appendChild(r);p.appendChild(c);
-c=el("div","card");c.appendChild(el("h2","","Download a link on this PC"));r=el("div","lg");const u=el("input");u.type="text";u.className="srch";u.placeholder="https://...";const o=el("div","empty");const g=btn("Download",async()=>{g.disabled=true;o.textContent="Downloading...";const x=await api("/ui/linkget",{url:u.value});o.textContent=x.ok?"Saved: "+x.j.name:((x.j&&x.j.error)||"Failed");g.disabled=false});r.appendChild(u);r.appendChild(g);c.appendChild(r);c.appendChild(o);p.appendChild(c);
-c=el("div","card");c.appendChild(el("h2","","Make a video smaller"));const vo=el("div","empty","Picks a video and saves a smaller 720p-wide copy in Downloads\\SyncDecK. The original stays.");const vb=btn("Choose video",async()=>{vb.disabled=true;vo.textContent="Working. This can take a while...";const x=await api("/ui/compress",{});vo.textContent=!x.ok?((x.j&&x.j.error)||"Failed"):x.j.cancelled?"Cancelled":"Saved "+x.j.name+"  ("+mb(x.j.before)+" to "+mb(x.j.after)+")";vb.disabled=false});c.appendChild(vo);c.appendChild(vb);p.appendChild(c);
-c=el("div","card");c.appendChild(el("h2","","Activity timeline"));if(!secEv.length)c.appendChild(el("div","empty","Nothing yet."));secEv.slice(0,30).forEach(e=>{const r=el("div","");r.appendChild(el("span","tag",new Date(e.at*1000).toLocaleString()+"  "));r.appendChild(document.createTextNode(e.note));c.appendChild(r)});c.appendChild(btn("Save as CSV",exportCsv,"ghost sm"));p.appendChild(c)}
-function exportCsv(){const cell=s=>'"'+String(s).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';const rows=[["Time","Type","What"]].concat(secEv.map(e=>[new Date(e.at*1000).toISOString(),e.kind,e.note]));const a=el("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv"}));a.download="syncdeck-activity.csv";a.click()}
-async function remindCheck(){const r=await api("/ui/board");if(!r.ok)return;const now=Date.now()/1000;for(const x of r.j.items||[])if(x.kind=="remind"&&!x.done&&x.at<=now&&!bSeen.has(x.id)){bSeen.add(x.id);if(!confirm("Reminder: "+x.text+"\n\nPress OK to mark it done."))continue;await api("/ui/board",{op:"toggle",id:x.id})}}
-setInterval(remindCheck,30000);
-let rts=null,rtMsg="",rtD={name:"",when:"",arg:"",steps:[]},rtS={do:"notify",dev:"",arg:""};
-const DOS=[["notify","Show a message"],["link","Open a link"],["ring","Ring"],["media","Play or pause"],["sleep","Sleep"],["screenoff","Screen off"],["backup","Back up now"],["panic","Panic lock"]];
-async function rtPost(o){const r=await api("/ui/routines",o);if(r.ok){rts=r.j.routines;rtMsg=""}else rtMsg=(r.j&&r.j.error)||"Failed";render();return r.ok}
-function pick(list,val,fn){const s=el("select");list.forEach(([v,t])=>{const o=el("option","",t);o.value=v;s.appendChild(o)});s.value=val;s.onchange=()=>fn(s.value);return s}
-function field(val,ph,fn,type){const i=el("input");i.type=type||"text";i.className="srch";i.placeholder=ph;i.value=val;i.oninput=()=>fn(i.value);return i}
-function renderRoutines(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Routines"));if(rts===null){rts=[];api("/ui/routines").then(r=>{if(r.ok){rts=r.j.routines||[];if(page=="auto")render()}})}
-const devs=paired().concat((S.offline||[])).map(d=>[d.id,d.nick||d.name]);
-if(!rts.length)p.appendChild(el("div","empty","A routine is one button, or an automatic action. Make the first one below."));
-rts.forEach(x=>{const c=el("div","card");c.appendChild(el("h2","",x.name));c.appendChild(el("div","empty",(x.when=="time"?"Every day at "+x.arg:x.when=="arrive"?"When a device comes home":x.when=="disk"?"When free space is under "+x.arg+" GB":"Button only")+"  •  "+x.steps.map(s=>(DOS.find(d=>d[0]==s.do)||[0,s.do])[1]).join(", ")));const r=el("div","lg");r.appendChild(btn("Run",()=>rtPost({run:x.id})));r.appendChild(btn("Remove",()=>rtPost({del:x.id}),"ghost"));c.appendChild(r);p.appendChild(c)});
-const c=el("div","card");c.appendChild(el("h2","","New routine"));let r=el("div","lg");r.appendChild(field(rtD.name,"Name, e.g. Movie night",v=>rtD.name=v));r.appendChild(pick([["","Button only"],["time","At a time every day"],["arrive","When a device comes home"],["disk","When disk space is low"]],rtD.when,v=>{rtD.when=v;rtD.arg=v=="arrive"&&devs[0]?devs[0][0]:"";render()}));
-if(rtD.when=="time")r.appendChild(field(rtD.arg,"",v=>rtD.arg=v,"time"));if(rtD.when=="disk")r.appendChild(field(rtD.arg,"GB",v=>rtD.arg=v,"number"));if(rtD.when=="arrive")r.appendChild(pick(devs,rtD.arg,v=>rtD.arg=v));c.appendChild(r);
-rtD.steps.forEach((s,i)=>c.appendChild(el("div","",(i+1)+". "+DOS.find(d=>d[0]==s.do)[1]+(s.arg?": "+s.arg:""))));
-r=el("div","lg");r.style.marginTop="10px";r.appendChild(pick(DOS,rtS.do,v=>{rtS.do=v;render()}));if(!["backup","panic"].includes(rtS.do))r.appendChild(pick((["notify","link","ring"].includes(rtS.do)?[]:[["","This PC"]]).concat(devs),rtS.dev,v=>rtS.dev=v));if(["notify","link"].includes(rtS.do))r.appendChild(field(rtS.arg,rtS.do=="link"?"https://...":"Message",v=>rtS.arg=v));
-r.appendChild(btn("Add step",()=>{const need=["notify","link","ring"].includes(rtS.do);const dev=["backup","panic"].includes(rtS.do)?"":(rtS.dev||(need&&devs[0]?devs[0][0]:""));if(need&&!dev){rtMsg="Pair a device first";render();return}rtD.steps.push({do:rtS.do,dev:dev,arg:rtS.arg});rtS.arg="";render()},"ghost"));c.appendChild(r);
-const sv=btn("Save routine",async()=>{if(await rtPost({add:rtD})){rtD={name:"",when:"",arg:"",steps:[]};render()}});sv.style.marginTop="10px";c.appendChild(sv);if(rtMsg)c.appendChild(el("div","empty",rtMsg));p.appendChild(c)}
-let lib=null,libTab="video",libNow=null;
-const mediaURL=x=>"/ui/media?share="+x.share+"&path="+encodeURIComponent(x.path)+"&t="+encodeURIComponent(H["X-UI-Token"]);
-function renderLibrary(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Library"));if(lib===null){lib=[];api("/ui/library").then(r=>{if(r.ok){lib=r.j.items||[];if(page=="media")render()}})}
-let r=el("div","lg");[["video","Films and videos"],["photo","Photos by month"],["music","Music"],["doc","Documents"],["tv","Channels"]].forEach(([k,t])=>{const x=el("div","chip"+(libTab==k?" on":""),t);x.onclick=()=>{libTab=k;libNow=null;render()};r.appendChild(x)});r.appendChild(btn("Refresh",()=>{lib=null;chans=null;render()},"ghost sm"));p.appendChild(r);
-if(libTab=="tv"){renderChannels(p);return}
-const list=lib.filter(x=>x.kind==libTab).slice(0,200);if(!list.length){p.appendChild(el("div","empty","Nothing here yet. Share a folder in Files, then press Refresh."));return}
-if(libTab=="photo"&&pdfPick.length)p.appendChild(btn("Make PDF ("+pdfPick.length+")",async()=>{const x=await api("/ui/topdf",{items:pdfPick.map(y=>({share:y.share,path:y.path}))});toastMsg(x.ok?"Saved "+x.j.name+" beside the photos":(x.j&&x.j.error)||"Could not make the PDF");if(x.ok){pdfPick=[];lib=null;render()}}));
-if(libNow&&libNow.kind=="doc"){const c=el("div","card");c.appendChild(el("h2","",libNow.name));const f=el("iframe");f.style.cssText="width:100%;height:70vh;border:0;background:#fff;border-radius:10px";if(!/\.pdf$/i.test(libNow.name))f.sandbox="";f.src=mediaURL(libNow);if(/\.txt$/i.test(libNow.name)){const item=libNow,ed=btn("Edit",async()=>{const a=el("textarea");a.style.cssText="width:100%;height:70vh";a.value=await (await fetch(mediaURL(item),{cache:"no-store"})).text();f.replaceWith(a);ed.textContent="Save";ed.onclick=async()=>{const x=await api("/ui/savetext",{share:item.share,path:item.path,text:a.value});toastMsg(x.ok?"Saved (old copy kept as .bak)":(x.j&&x.j.error)||"Could not save")}},"ghost sm");c.appendChild(ed)}c.appendChild(f);p.appendChild(c)}
-else if(libNow){const c=el("div","card");c.appendChild(el("h2","",libNow.name));const m=el(libNow.kind=="photo"?"img":libNow.kind=="music"?"audio":"video");m.style.cssText="max-width:100%;max-height:60vh";m.src=mediaURL(libNow);
-if(libNow.kind=="photo"){const all=lib.filter(x=>x.kind=="photo"),i=all.indexOf(libNow),bar=el("div","lg"),step=n=>{libNow=all[(i+n+all.length)%all.length];render()};bar.appendChild(btn("\u25C0",()=>step(-1),"ghost"));bar.appendChild(btn("Keep",()=>step(1)));bar.appendChild(btn(pdfPick.includes(libNow)?"Remove from PDF":"Add to PDF",()=>{const k=pdfPick.indexOf(libNow);if(k<0)pdfPick.push(libNow);else pdfPick.splice(k,1);render()},"ghost"));bar.appendChild(btn("Set aside",async()=>{const x=await api("/ui/photoaway",{share:libNow.share,path:libNow.path});if(!x.ok)return toastMsg("Could not move that photo");const next=all[(i+1)%all.length];lib=lib.filter(y=>y!==libNow);libNow=next===libNow?null:next;toastMsg("Moved to the .syncdeck-removed folder");render()},"ghost"));c.appendChild(bar)}if(libNow.kind=="music")karaoke(c,m,libNow);
-if(libNow.kind!="photo"){m.controls=true;m.autoplay=true;const key="pos:"+libNow.share+libNow.path;m.onloadedmetadata=()=>{try{const t=+localStorage.getItem(key);if(t>5&&t<m.duration-10)m.currentTime=t}catch(e){}};m.ontimeupdate=()=>{try{localStorage.setItem(key,m.currentTime)}catch(e){}};m.onended=()=>{const i=list.indexOf(libNow);if(libNow.kind=="music"&&list[i+1]){libNow=list[i+1];render()}};m.onerror=()=>{const it=libNow;c.appendChild(el("div","empty","This browser cannot play this file type."));if(it.kind=="video")c.appendChild(btn("Make an MP4 copy",async()=>{toastMsg("Converting. This can take a while.");const x=await api("/ui/compress",{share:it.share,path:it.path});toastMsg(x.ok?"Saved "+x.j.name+" in Downloads":((x.j&&x.j.error)||"Failed"))}))}}c.appendChild(m);if(libNow.kind!="photo"){const it=libNow;c.appendChild(btn("Watch together in Live room",async()=>{m.pause();await roomDo({op:"media",share:it.share,path:it.path});go("room")},"ghost sm"))}const it=libNow,once=el("div");if(libNow.kind!="photo"){const it2=libNow;c.appendChild(btn("Continue on my devices",async()=>{const at=m.currentTime;m.pause();await roomDo({op:"media",share:it2.share,path:it2.path,pos:at});await roomDo({op:"send"});go("room")},"ghost sm"))}c.appendChild(btn("One-time download QR",async()=>{const x=await api("/ui/once",{share:it.share,path:it.path});if(!x.ok){once.textContent="Failed";return}const q=await api("/ui/qr?t="+encodeURIComponent(x.j.url));once.innerHTML='<div style="width:180px;background:#fff;padding:8px;border-radius:10px;margin-top:8px">'+(q.ok?q.j.svg:"")+"</div>";once.appendChild(el("div","empty","Works for one download, for 30 minutes."))},"ghost sm"));c.appendChild(once);p.appendChild(c)}
-let month="",grid=null;list.forEach(x=>{const mo=new Date(x.at*1000).toLocaleDateString([], {month:"long",year:"numeric"});if(!grid||(libTab=="photo"&&mo!=month)){month=mo;if(libTab=="photo")p.appendChild(el("h2","",mo));grid=el("div");grid.style.cssText="display:grid;gap:10px;margin-top:10px;grid-template-columns:"+(libTab=="music"?"1fr":"repeat(auto-fill,minmax(160px,1fr))");p.appendChild(grid)}
-const t=el("div","card");t.style.cssText="cursor:pointer;margin:0;padding:10px;overflow:hidden";if(libTab=="doc")t.appendChild(el("div","","\uD83D\uDCC4"));else if(libTab!="music"){const v=el(libTab=="photo"?"img":"video");v.style.cssText="width:100%;aspect-ratio:"+(libTab=="photo"?"1":"16/10")+";object-fit:cover;border-radius:8px;background:var(--card2)";if(libTab=="photo")v.loading="lazy";else{v.preload="metadata";v.muted=true}v.src=mediaURL(x)+(libTab=="video"?"#t=3":"");t.appendChild(v)}t.appendChild(el("div","",x.name));t.onclick=()=>{libNow=x;render();scrollTo(0,0)};grid.appendChild(t)})}
-let cvS=[],cvV=-1,cvColor="#22c55e",cvLive=null,cvTimer=0;
-function cvPaint(){const c=$("cv");if(!c)return;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.lineCap=g.lineJoin="round";(cvLive?cvS.concat([cvLive]):cvS).forEach(s=>{g.strokeStyle=s.c;g.lineWidth=s.w;g.beginPath();g.moveTo(s.p[0]*c.width,s.p[1]*c.height);for(let i=0;i<s.p.length;i+=2)g.lineTo(s.p[i]*c.width,s.p[i+1]*c.height);g.stroke()})}
-async function cvSend(o){const r=await api("/ui/canvas",o);if(r.ok){cvV=r.j.version;cvS=r.j.strokes||[];cvPaint()}}
-function renderDraw(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Draw together"));let r=el("div","lg");["#111827","#ef4444","#22c55e","#3b82f6","#f59e0b","#ffffff"].forEach(k=>{const x=el("div","sw-c"+(cvColor==k?" on":""));x.style.background=k;x.onclick=()=>{cvColor=k;render()};r.appendChild(x)});r.appendChild(btn("Undo",()=>cvSend({op:"undo"}),"ghost sm"));r.appendChild(btn("Clear",()=>cvSend({op:"clear"}),"ghost sm"));r.appendChild(btn("Save picture",()=>{const a=el("a");a.href=$("cv").toDataURL("image/png");a.download="drawing.png";a.click()},"ghost sm"));r.appendChild(btn("Full screen",()=>$("cv").requestFullscreen(),"ghost sm"));p.appendChild(r);
-const c=el("canvas");c.id="cv";c.width=1280;c.height=720;c.style.cssText="width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:12px;border:1px solid var(--line);margin-top:10px;touch-action:none;background:#fff";p.appendChild(c);
-const at=e=>{const b=c.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-b.left)/b.width)),Math.min(1,Math.max(0,(e.clientY-b.top)/b.height))]};
-c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);cvLive={c:cvColor,w:cvColor=="#ffffff"?30:5,p:at(e)};cvPaint()};c.onpointermove=e=>{if(cvLive&&cvLive.p.length<998){cvLive.p.push(...at(e));cvPaint()}};c.onpointerup=()=>{if(cvLive){const s=cvLive;cvLive=null;cvS.push(s);cvSend({op:"add",stroke:s})}};
-cvPaint();if(!cvTimer)cvTimer=setInterval(async()=>{if(page!="draw"||cvLive)return;const x=await api("/ui/canvas");if(x.ok&&x.j.version!=cvV){cvV=x.j.version;cvS=x.j.strokes||[];cvPaint()}},1500)}
-// Drag a file onto the window to send it.
 addEventListener("dragover",e=>e.preventDefault());
 addEventListener("drop",e=>{e.preventDefault();const files=[...(e.dataTransfer?e.dataTransfer.files:[])];if(!files.length)return;const devs=paired();const box=el("div","card");box.style.cssText="position:fixed;right:16px;bottom:16px;z-index:50;max-width:320px";box.appendChild(el("h2","","Send "+files.length+" file"+(files.length==1?"":"s")+" to"));if(!devs.length)box.appendChild(el("div","empty","No paired device is online."));devs.forEach(d=>box.appendChild(btn(d.nick||d.name,async()=>{box.textContent="Sending...";for(const f of files){const x=await fetch("/ui/drop?id="+encodeURIComponent(d.id)+"&name="+encodeURIComponent(f.name),{method:"POST",headers:{"X-UI-Token":H["X-UI-Token"]},body:f});if(!x.ok){box.textContent="Could not send "+f.name;setTimeout(()=>box.remove(),4000);return}}box.textContent="Sending started. Watch the transfer list.";setTimeout(()=>box.remove(),3000)})));box.appendChild(btn("Cancel",()=>box.remove(),"ghost"));document.body.appendChild(box)});
-let roomURL="",roomMsg="";
-async function roomDo(o){const r=await api("/ui/room",o);const j=r.j||{};if(!r.ok){roomMsg=j.error||"Failed"}else{roomURL=o.op=="stop"?"":j.url;roomMsg=o.op=="send"?"Opened on "+j.sent+" device(s)":""}render()}
-function renderRoom(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Live room"));const c=el("div","card");c.appendChild(el("div","empty","One page for everyone on your Wi-Fi: the drawing board, a chat, and watching or listening together (pick a video or song in Library). Anyone with the link can join, so share it only with people you trust. It closes after 3 hours."));const r=el("div","lg");
-if(!roomURL)r.appendChild(btn("Start room",()=>roomDo({op:"start"})));else{r.appendChild(btn("Open here",()=>window.open(roomURL)));r.appendChild(btn("Open on my devices",()=>roomDo({op:"send"}),"ghost"));r.appendChild(btn("Close room",()=>roomDo({op:"stop"}),"ghost"))}c.appendChild(r);
-if(roomURL){c.appendChild(el("div","",roomURL));const q=el("div");q.style.cssText="width:200px;margin-top:10px;background:#fff;padding:8px;border-radius:10px";c.appendChild(q);api("/ui/qr?t="+encodeURIComponent(roomURL)).then(x=>{if(x.ok)q.innerHTML=x.j.svg})}
-if(roomMsg)c.appendChild(el("div","empty",roomMsg));p.appendChild(c)}
-let chans=null,chanNow=null;
 function toastMsg(t){const d=el("div","card",t);d.style.cssText="position:fixed;right:16px;bottom:16px;z-index:50;max-width:320px";document.body.appendChild(d);setTimeout(()=>d.remove(),8000)}
-function renderChannels(p){if(chans===null){chans=[];api("/ui/channels").then(r=>{if(r.ok){chans=r.j.items||[];if(page=="media")render()}})}
-if(!chans.length){p.appendChild(el("div","empty","Put an .m3u channel or radio list in a shared folder, then press Refresh."));return}
-if(chanNow){const c=el("div","card");c.appendChild(el("h2","",chanNow.name));const v=el("video");v.controls=true;v.autoplay=true;v.style.cssText="width:100%;max-height:55vh";v.src=chanNow.url;v.onerror=()=>c.appendChild(el("div","empty","This stream does not play in the PC browser. Send it to a TV or phone."));c.appendChild(v);c.appendChild(btn("Open on my devices",async()=>{let n=0;for(const d of paired()){const x=await api("/ui/ctl",{id:d.id,a:"open.url",s:chanNow.url});if(x.ok)n++}toastMsg("Sent to "+n+" device(s)")},"ghost"));p.appendChild(c)}
-const g=el("div");g.style.cssText="display:grid;gap:10px;margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))";chans.forEach(x=>{const t=el("div","card");t.style.cssText="cursor:pointer;margin:0;text-align:center";const b=el("div","",x.name.slice(0,1).toUpperCase());b.style.cssText="font-size:34px;font-weight:700;color:var(--ac)";t.appendChild(b);t.appendChild(el("div","",x.name));t.onclick=()=>{chanNow=x;render();scrollTo(0,0)};g.appendChild(t)});p.appendChild(g)}
-function commands(){const l=pages.map(([k,t])=>["Go to "+t,()=>go(k)]);l.push(["Monthly statement",statement],["Run health check",()=>{go("home");runHealth()}]);
-[["none","Classic"],["amoled","AMOLED"],["paper","Paper"],["sunset","Sunset"],["neon","Neon"],["festival","Festival"]].forEach(([k,t])=>l.push(["Theme: "+t,()=>setPack(k)]));
-paired().forEach(d=>l.push(["Control "+(d.nick||d.name),()=>{remoteId=d.id;go("control")}]));return l}
-let palSel=0,palList=[];
-function palDraw(){const q=$("palq").value.toLowerCase();palList=commands().filter(c=>c[0].toLowerCase().includes(q)).slice(0,9);palSel=Math.min(palSel,Math.max(0,palList.length-1));const b=$("pall");b.innerHTML="";palList.forEach((c,i)=>{const a=el("a",i==palSel?"on":"",c[0]);a.onclick=()=>palRun(i);b.appendChild(a)})}
-function palRun(i){const c=palList[i];$("pal").style.display="none";if(c)c[1]()}
-function palOpen(){$("pal").style.display="flex";$("palq").value="";palSel=0;palDraw();$("palq").focus()}
-addEventListener("keydown",e=>{const open=$("pal").style.display=="flex";if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=="k"){e.preventDefault();open?$("pal").style.display="none":palOpen();return}if(!open)return;if(e.key=="Escape")$("pal").style.display="none";else if(e.key=="ArrowDown"){e.preventDefault();palSel=(palSel+1)%Math.max(1,palList.length);palDraw()}else if(e.key=="ArrowUp"){e.preventDefault();palSel=(palSel+palList.length-1)%Math.max(1,palList.length);palDraw()}else if(e.key=="Enter")palRun(palSel)});
-$("palq").oninput=()=>{palSel=0;palDraw()};$("pal").onclick=e=>{if(e.target.id=="pal")$("pal").style.display="none"};
-const sb=btn("Search  Ctrl+K",palOpen,"ghost sm");document.querySelector("aside").insertBefore(sb,$("nav"));
-// one picture of every device; the bars show how fast it answers on this Wi-Fi
-let pings={},pingAt=0,shareDraft="";
-const kind=d=>(d.type||"").includes("tv")?"\uD83D\uDCFA":(d.type||"").includes("phone")||d.type=="android"?"\uD83D\uDCF1":"\uD83D\uDCBB";
-function bars(ms){const n=ms==null||ms<0?0:ms<15?4:ms<40?3:ms<120?2:1;return "\u25AE".repeat(n)+"\u25AF".repeat(4-n)}
-async function pingAll(){if(Date.now()-pingAt<15000)return;pingAt=Date.now();const r=await api("/ui/ping");if(r.ok){pings=r.j.ms||{};lastKey=""}}
-function mapCard(){pingAll();const c=el("div","card");c.appendChild(el("h2","","My Wi-Fi"));const m=el("div","map"),f=el("div","floor");m.appendChild(f);
-const node=(cls,x,y,ic,name,sub,fn)=>{const n=el("button","node "+cls);n.style.left=x+"%";n.style.top=y+"%";n.appendChild(el("i","",ic));n.appendChild(el("b","",name));n.appendChild(el("small","",sub));n.onclick=fn;m.appendChild(n)};
-node("me",50,50,"\uD83D\uDCBB",S.self.name,"this PC",()=>go("easy"));
-const all=(S.online||[]).concat(S.offline||[]).slice(0,8);all.forEach((d,i)=>{const a=2*Math.PI*i/all.length-Math.PI/2,on=(S.online||[]).includes(d);node(on?"on":"off",50+38*Math.cos(a),50+34*Math.sin(a),kind(d),d.nick||d.name,on?bars(pings[d.id]):"offline",()=>{if(on&&d.paired){remoteId=d.id;go("control")}})});c.appendChild(m);return c}
-// one box for text, links and files
-function shareCard(){const c=el("div","card");c.appendChild(el("h2","","Share anything"));const t=el("input");t.type="text";t.className="srch";t.placeholder="Type text or paste a link, then pick a device";t.value=shareDraft;t.oninput=()=>shareDraft=t.value;c.appendChild(t);
-const d=paired().filter(x=>(S.online||[]).some(o=>o.id==x.id));if(!d.length){c.appendChild(el("div","empty","Connect a device first."));return c}
-d.forEach(x=>{const r=el("div","lg");const n=el("span","",kind(x)+" "+(x.nick||x.name));n.style.flex="1";r.appendChild(n);
-r.appendChild(btn("Send",async()=>{const s=shareDraft.trim();if(!s)return toastMsg("Type something first");const link=/^https?:\/\/\S+$/i.test(s);const a=await api("/ui/ctl",{id:x.id,a:link?"open.url":"clip.set",s,url:s});toastMsg(a.ok&&a.j.ok!==false?(link?"Link opened there":"Copied there"):"That device could not take it")},"sm"));
-const fb=btn("File",async()=>{const a=await api("/ui/send",{id:x.id});if(a.ok&&!a.j.cancelled)fly(fb)},"sm ghost");r.appendChild(fb);r.appendChild(btn("Ask for a file",async()=>{const a=await api("/ui/ask",{id:x.id});toastMsg(a.ok?"Upload page opened there":(a.j&&a.j.error)||"Could not ask that device")},"sm ghost"));c.appendChild(r)});return c}
-// floating bar that shows what is moving right now
-function nowPill(){let p=$("now");if(!p){p=el("button","");p.id="now";p.onclick=()=>go("home");document.body.appendChild(p)}const a=(S.transfers||[]).filter(x=>x.status=="active");if(!a.length){p.style.display="none";return}
-const tot=a.reduce((s,x)=>s+(x.total||0),0),done=a.reduce((s,x)=>s+(x.done||0),0),pc=tot?Math.round(done*100/tot):0;p.style.display="block";p.textContent="\u21C5 "+a.length+" moving \u00B7 "+pc+"%";p.style.background="linear-gradient(90deg,var(--ac) "+pc+"%,var(--card2) "+pc+"%)"}
-// big picture buttons for children and elders, with a short Bangla guide
-const GUIDE="এই পাতার বড় বোতামগুলোতে চাপ দিন। ফাইল পাঠাতে ফাইল, টিভি বা ফোন চালাতে রিমোট, আর ছবি-ভিডিও দেখতে লাইব্রেরি।";
-function renderEasy(){const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Easy"));const g=el("div","easy");[["\uD83D\uDCC1","ফাইল","share"],["\uD83C\uDFAE","রিমোট","control"],["\uD83C\uDFAC","লাইব্রেরি","media"],["\uD83C\uDFA8","আঁকা","draw"],["\uD83D\uDCCC","বোর্ড","board"],["\uD83D\uDCBB","ডিভাইস","home"]].forEach(([i,t,k])=>{const b=el("button","");b.appendChild(el("i","",i));b.appendChild(el("b","",t));b.onclick=()=>go(k);g.appendChild(b)});p.appendChild(g);p.appendChild(btn(window.demo?"ডেমো বন্ধ করুন":"ডেমো দেখুন",()=>{window.demo=!window.demo;lastKey="";tick().then(()=>go("home"))},"ghost sm"));
-const c=el("div","card");c.appendChild(el("h2","","সাহায্য"));c.appendChild(el("div","",GUIDE));c.appendChild(btn("\uD83D\uDD0A শুনুন",()=>{if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(GUIDE);u.lang="bn-BD";speechSynthesis.cancel();speechSynthesis.speak(u)},"ghost sm"));p.appendChild(c)}
-// home cards can be dragged into any order; the order is remembered on this PC
-function cardOrder(){try{return JSON.parse(localStorage.getItem("order")||"[]")}catch(e){return window.order||[]}}
-function arrange(){const p=$("page"),cards=[...p.children].filter(c=>c.classList.contains("card")&&c.querySelector("h2"));if(cards.length<2)return;const name=c=>c.querySelector("h2").textContent,o=cardOrder();
-const at=c=>{const i=o.indexOf(name(c));return i<0?99:i};const slots=cards.map(c=>{const m=document.createComment("");p.replaceChild(m,c);return m});cards.slice().sort((a,b)=>at(a)-at(b)).forEach((c,i)=>p.replaceChild(c,slots[i]));
-cards.forEach(c=>{const h=c.querySelector("h2");h.draggable=true;h.style.cursor="grab";h.title="Drag to move";
-h.ondragstart=e=>e.dataTransfer.setData("card",name(c));c.ondragover=e=>{if(e.dataTransfer.types.includes("card")){e.preventDefault();e.stopPropagation()}};
-c.ondrop=e=>{const from=e.dataTransfer.getData("card");if(!from)return;e.preventDefault();e.stopPropagation();const now=[...p.children].filter(x=>x.classList.contains("card")&&x.querySelector("h2")).map(name).filter(x=>x!=from);now.splice(now.indexOf(name(c)),0,from);window.order=now;try{localStorage.setItem("order",JSON.stringify(now))}catch(x){}renderHome()}})}
-// a file icon flies up when something is sent
-function fly(from){const r=from.getBoundingClientRect(),f=el("div","fly","\uD83D\uDCC4");f.style.left=r.left+"px";f.style.top=r.top+"px";document.body.appendChild(f);setTimeout(()=>f.remove(),900)}
-// the week as a picture you can save or share
-function weekPicture(){const s=S.stats||{},c=el("canvas");c.width=1080;c.height=1080;const x=c.getContext("2d"),g=x.createLinearGradient(0,0,1080,1080);g.addColorStop(0,"#0e7490");g.addColorStop(1,"#4338ca");x.fillStyle=g;x.fillRect(0,0,1080,1080);x.fillStyle="#fff";
-const t=(txt,y,size)=>{x.font="bold "+size+"px sans-serif";x.fillText(txt,90,y)};t("SyncDecK",150,64);t("My week",230,44);t(fmt(s.weekIn||0),400,120);t("received",460,40);t(fmt(s.weekOut||0),620,120);t("sent",680,40);t((s.weekFiles||0)+" files",820,80);t("Busiest day: "+(s.busiest||"-"),900,44);t("All on home Wi-Fi, no cloud",1000,34);
-const a=el("a");a.href=c.toDataURL("image/png");a.download="syncdeck-week.png";a.click()}
-let pdfPick=[];
-// lyrics: a .lrc file with the same name as the song scrolls along with it
-async function karaoke(card,player,song){const base=song.path.replace(/\.[^.]+$/,""),l=lib.find(x=>x.kind=="lyrics"&&x.share==song.share&&x.path.replace(/\.[^.]+$/,"")==base);if(!l)return;const lines=[];(await (await fetch(mediaURL(l))).text()).split("\n").forEach(s=>{const m=s.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)/);if(m)lines.push([+m[1]*60+ +m[2],m[3].trim()])});const box=el("div","lyric");card.appendChild(box);
-player.addEventListener("timeupdate",()=>{let i=-1;while(i+1<lines.length&&lines[i+1][0]<=player.currentTime)i++;box.textContent="";[i,i+1].forEach(k=>box.appendChild(el(k==i?"b":"small","",(lines[k]||[0,""])[1])))})}
-// a picture for each device, picked by tapping its badge
-const FACES=["","\uD83D\uDC68","\uD83D\uDC69","\uD83D\uDC66","\uD83D\uDC67","\uD83D\uDC74","\uD83D\uDC75","\uD83D\uDECB","\uD83C\uDFE2","\uD83C\uDFAE"];
-function faces(){try{return JSON.parse(localStorage.getItem("faces")||"{}")}catch(e){return window.fc||{}}}
-function face(av,d){const f=faces();if(f[d.id])av.textContent=f[d.id];av.title="Tap to change the picture";av.style.cursor="pointer";av.onclick=()=>{f[d.id]=FACES[(FACES.indexOf(f[d.id]||"")+1)%FACES.length];window.fc=f;try{localStorage.setItem("faces",JSON.stringify(f))}catch(e){}lastKey="";render()}}
-// your own accent colour
-function myColour(v){if(v!==undefined){window.mc=v;try{localStorage.setItem("colour",v)}catch(e){}}let c;try{c=localStorage.getItem("colour")}catch(e){c=window.mc}if(/^#[0-9a-f]{6}$/i.test(c||""))document.documentElement.style.setProperty("--ac",c);else document.documentElement.style.removeProperty("--ac")}
-// demo mode: pretend devices, to look around or show someone
-function demoState(s){if(!window.demo)return s;s.online=[{id:"d1",name:"Living room TV",type:"tv",ip:"192.168.0.10",paired:true},{id:"d2",name:"My phone",type:"phone",ip:"192.168.0.11",paired:true}];s.offline=[{id:"d3",name:"Old tablet",type:"phone",paired:true}];s.transfers=[{id:1,name:"holiday.mp4",peer:"My phone",dir:"down",total:100,done:62,status:"active",speed:4000000,start:Date.now()}];return s}
-applyText();buildNav();setInterval(tick,1000);tick();
+applyText();buildNav();let beat=0;setInterval(()=>{if(!document.hidden||++beat%5==0)tick()},2000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});tick();
 </script></body></html>

@@ -20,7 +20,6 @@ import app.syncdeck.ui.MainActivity
 /** Keeps SyncDecK alive in the background (screen off, app minimized) with a quiet notification. */
 class SyncService : Service() {
     private var multicast: WifiManager.MulticastLock? = null
-    private var battery: BatteryWatch? = null
     private var wifi: WifiManager.WifiLock? = null
     private var cpu: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -62,9 +61,6 @@ class SyncService : Service() {
                 .apply { setReferenceCounted(false); acquire() }
         }
         val eng = Engine.get(this)
-        // TVs have no battery worth reporting
-        if (battery == null && !packageManager.hasSystemFeature("android.software.leanback")) {
-            battery = BatteryWatch().also { registerReceiver(it, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
         }
         eng.onPairShown = { code, name -> showPairNotification(code, name) }
         eng.touch()
@@ -78,8 +74,6 @@ class SyncService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(idleCheck)
-        battery?.let { unregisterReceiver(it) }
-        battery = null
         Engine.get(this).stop()
         multicast?.release(); wifi?.release(); cpu?.release()
         multicast = null; wifi = null; cpu = null

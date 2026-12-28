@@ -103,12 +103,6 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 		out["canPower"] = true
 		out["platform"] = "windows"
 		out["canInject"] = true
-		out["canGame"] = gameAvailable()
-		ready, pct, busy, gerr := EngineStatus()
-		out["gameReady"] = ready
-		out["gameBusy"] = busy
-		out["gamePct"] = pct
-		out["gameErr"] = gerr
 		out["mac"] = primaryMAC()
 		si := ReadSysInfo()
 		out["cpu"] = si.CPU
@@ -210,24 +204,6 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 		}
 		out["url"] = fmt.Sprintf("http://%s:%d/drop/%s", localIP(), a.HTTPPort, a.newLink("drop", "", mins, 100000))
 		out["minutes"] = mins
-	case "svc":
-		for k, v := range a.services().Status() {
-			out[k] = v
-		}
-	case "svcset":
-		if err := a.services().Set(q.K, q.N == 1); err != nil {
-			out["ok"] = false
-			out["error"] = err.Error()
-		}
-	case "gameprep":
-		EnsureEngine()
-	case "games":
-		out["games"] = osGames()
-	case "launchgame":
-		if err := osLaunchGame(q.ID); err != nil {
-			out["ok"] = false
-			out["error"] = "could not start that game"
-		}
 	case "apps":
 		out["apps"] = osApps()
 	case "launch":

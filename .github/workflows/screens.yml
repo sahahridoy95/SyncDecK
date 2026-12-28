@@ -36,7 +36,7 @@ jobs:
           target: ${{ matrix.target }}
           arch: ${{ matrix.target == 'android-tv' && 'x86' || 'x86_64' }}
           profile: ${{ matrix.profile }}
-          script: ./tools/shots.sh ${{ matrix.flavour }} ${{ matrix.pkg }} ${{ matrix.name }} Files Play Control Settings
+          script: ./tools/shots.sh ${{ matrix.flavour }} ${{ matrix.pkg }} ${{ matrix.name }} Files Control Settings
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "screens-${{ matrix.name }}", path: out }

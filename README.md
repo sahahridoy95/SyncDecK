@@ -10,7 +10,6 @@
 
 <p align="center">
   <a href="https://github.com/sahahridoy95/SyncDecK/actions/workflows/build.yml"><img src="https://github.com/sahahridoy95/SyncDecK/actions/workflows/build.yml/badge.svg" alt="Build"></a>
-  <a href="https://github.com/sahahridoy95/SyncDecK/releases"><img src="https://img.shields.io/github/downloads/sahahridoy95/SyncDecK/total?color=22C55E" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Android%20%C2%B7%20Android%20TV-555" alt="Platforms">
 </p>
@@ -42,38 +41,27 @@ These links always give the newest version. After the first install the apps upd
 
 **Android:** open the APK. If Play Protect warns about an app it does not know, choose *More details* then *Install anyway*. The app is open source.
 
+## Screenshots
+
+| Windows | Android phone | Android TV |
+|---|---|---|
+| <img src="docs/screens/pc-home.png" alt="SyncDecK on Windows" width="420"> | <img src="docs/screens/phone-home.png" alt="SyncDecK on a phone" width="180"> | <img src="docs/screens/tv-home.png" alt="SyncDecK on Android TV" width="320"> |
+
 ## What it does
 
 | | |
 |---|---|
-| **Find and pair** | Devices on the same Wi-Fi find each other by themselves. Pair once with a 6-digit code and they stay trusted. Give any device a nickname and a colour. |
-| **Dashboard** | A greeting, online devices, and live rings for battery, memory, storage and heat (CPU and disk on the PC). A weekly chart of data sent and received, average speed, and an app health check. |
-| **Files** | Browse another device's shared folders, send files, or send a whole folder as one zip. Share by FTP, WebDAV or DLNA, or make a guest link with a QR code. |
-| **Transfer center** | Progress, speed and time left for every transfer. Pause, resume, cancel or remove. A broken download continues from the same byte. |
-| **Play** | Open a video, song or photo that sits on another device and play it right away. Watch a screen live and take a screenshot. Play PC games on a phone or TV. |
-| **Control** | Trackpad, keyboard, media keys, volume, brightness, lock, sleep, apps and clipboard. Pin texts you send often. A built-in test shows the reply time of your controls. |
-| **Game pad** | Six touch layouts (Xbox, PlayStation, Nintendo, Shooter, Racing, Action). Every button can be remapped. |
-| **Care** | Cleans only its own temporary files and asks first. Frees its own memory. Keeps a last-good copy of your settings. Goes into safe mode if it keeps crashing. |
-| **Look** | Flat, clean design. Dark, light or auto. Five colours. The same on PC, phone and TV. |
-| **Automation** | Routines started by a button, a time, a device arriving or low disk space. Daily PC backup with versions. Reminders. |
-| **Together** | A live room opened by QR: shared drawing, chat, watch or listen together, video wall, party buttons and music pads. |
-| **Library** | Photos, videos, music with lyrics, PDF and text files, live channels. Make a PDF from photos. Set photos aside without deleting. |
-| **Easy** | A page of big buttons with a Bangla guide, a map of your Wi-Fi devices, voice commands and lock-screen media buttons. |
-| **Power** | Switch the whole app on or off, or set quiet hours. |
+| **Find and pair** | Devices on the same Wi-Fi find each other. Pair once with a 6-digit code. |
+| **Files** | Browse another device's shared folders, send files or a whole folder, play media straight from there, or make a guest link with a QR code. |
+| **Transfers** | Progress and speed, pause, resume and cancel. A broken download continues where it stopped. |
+| **Control** | Trackpad, keyboard, media keys, volume, brightness, power, sleep timer, apps and clipboard. |
+| **Screen and game pad** | Watch another device's screen. Use a phone as a game pad for the PC. |
+| **Safety** | Access level per device, security log, one-tap lock. |
+| **Updates** | Every app updates itself from inside the app. |
 
-Everything travels inside your home network. There is no server, no sign-in and no internet use.
+Everything travels inside your home network. There is no server and no sign-in. The internet is used only to look for and download updates.
 
-## The five groups
-
-The PC dashboard and the phone and TV apps use the same five groups, so you always know where to look.
-
-| Group | Inside |
-|---|---|
-| **Devices** | Who is online, pairing, dashboard |
-| **Files** | Browse, send, share, transfers |
-| **Play** | Watch a screen, games, game pad |
-| **Control** | Remote, keyboard, mouse, tests, pinned texts |
-| **Settings** | Look, power, speed limit, updates |
+The PC, phone and TV apps use the same four tabs: **Devices, Files, Control, Settings**.
 
 ## Use it
 
@@ -85,7 +73,6 @@ The PC dashboard and the phone and TV apps use the same five groups, so you alwa
 
 - Screen sharing sends the picture only, without sound.
 - Traffic on your Wi-Fi is not encrypted. Use it only on a network you trust.
-- Voice commands need a speech service on the phone.
 - Phone to PC control is full. Phone to Android TV needs the TV app's *SyncDecK TV Remote* turned on in the TV's Accessibility settings. A phone cannot press keys on another phone.
 - Changing brightness on Android needs *Modify system settings* allowed once (Settings, then Allow brightness control).
 - The game pad sends keyboard and mouse input. Games that only accept a real controller need a virtual controller driver, which is not included yet.

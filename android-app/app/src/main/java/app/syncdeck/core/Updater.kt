@@ -7,7 +7,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import app.syncdeck.BuildConfig
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -18,33 +17,28 @@ object Updater {
 
     private val asset get() = if (BuildConfig.TV) "SyncDecK-tv.apk" else "SyncDecK-phone.apk"
 
+    // Plain downloads of the newest release. The GitHub API is not used: it allows only 60 calls
+    // an hour per internet address, which many homes share.
+    private const val BASE = "https://github.com/sahahridoy95/SyncDecK/releases/latest/download/"
+
     /** Blocking. Returns null when there is no internet or no answer. */
     fun fetch(): Info? = try {
-        val c = URL("https://api.github.com/repos/sahahridoy95/SyncDecK/releases/latest").openConnection() as HttpURLConnection
-        c.connectTimeout = 6000
-        c.readTimeout = 6000
-        c.setRequestProperty("Accept", "application/vnd.github+json")
+        val c = URL(BASE + "version.txt").openConnection() as HttpURLConnection
+        c.connectTimeout = 10000
+        c.readTimeout = 10000
+        c.instanceFollowRedirects = true
         if (c.responseCode != 200) null else {
-            val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            val body = c.inputStream.bufferedReader().use { it.readText() }
             c.disconnect()
-            val build = Regex("build=(\\d+)").find(j.optString("body"))?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            val body = j.optString("body")
-            fun shaOf(name: String) = Regex("(?m)^sha256\\s+([0-9a-fA-F]{64})\\s+(\\S+)").findAll(body)
-                .firstOrNull { it.groupValues[2] == name }?.groupValues?.get(1)?.lowercase()
+            val build = Regex("build=(\\d+)").find(body)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            val sums = Regex("(?m)^sha256\\s+([0-9a-fA-F]{64})\\s+(\\S+)").findAll(body)
+                .associate { it.groupValues[2] to it.groupValues[1].lowercase() }
             // the small APK made for this processor, if the release has it; otherwise the one that fits all
             val abi = when (android.os.Build.SUPPORTED_ABIS.firstOrNull()) { "arm64-v8a" -> "arm64"; "armeabi-v7a" -> "arm32"; else -> "" }
-            val urls = HashMap<String, String>()
-            val arr = j.optJSONArray("assets")
-            if (arr != null) for (i in 0 until arr.length()) {
-                val a = arr.getJSONObject(i)
-                urls[a.optString("name")] = a.optString("browser_download_url")
-            }
             val small = asset.removeSuffix(".apk") + "-$abi.apk"
-            val name = if (abi.isNotEmpty() && urls.containsKey(small) && shaOf(small) != null) small else asset
-            val apk = urls[name]
-            val sha = shaOf(name)
+            val name = if (abi.isNotEmpty() && sums.containsKey(small)) small else asset
             val notes = body.substringAfter("What's new:", "").substringBefore("Checksums").trim().lines().filter { it.isNotBlank() }.take(4).joinToString("\n")
-            Info(build, apk, sha, notes)
+            Info(build, if (sums.containsKey(name)) BASE + name else null, sums[name], notes)
         }
     } catch (e: Exception) {
         null
