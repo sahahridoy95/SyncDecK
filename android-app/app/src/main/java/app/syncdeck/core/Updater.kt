@@ -28,14 +28,21 @@ object Updater {
             val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
             c.disconnect()
             val build = Regex("build=(\\d+)").find(j.optString("body"))?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            var apk: String? = null
+            val body = j.optString("body")
+            fun shaOf(name: String) = Regex("(?m)^sha256\\s+([0-9a-fA-F]{64})\\s+(\\S+)").findAll(body)
+                .firstOrNull { it.groupValues[2] == name }?.groupValues?.get(1)?.lowercase()
+            // the small APK made for this processor, if the release has it; otherwise the one that fits all
+            val abi = when (android.os.Build.SUPPORTED_ABIS.firstOrNull()) { "arm64-v8a" -> "arm64"; "armeabi-v7a" -> "arm32"; else -> "" }
+            val urls = HashMap<String, String>()
             val arr = j.optJSONArray("assets")
             if (arr != null) for (i in 0 until arr.length()) {
                 val a = arr.getJSONObject(i)
-                if (a.optString("name") == asset) apk = a.optString("browser_download_url")
+                urls[a.optString("name")] = a.optString("browser_download_url")
             }
-            val body = j.optString("body")
-            val sha = Regex("(?m)^sha256\\s+([0-9a-fA-F]{64})\\s+(\\S+)").findAll(body).firstOrNull { it.groupValues[2] == asset }?.groupValues?.get(1)?.lowercase()
+            val small = asset.removeSuffix(".apk") + "-$abi.apk"
+            val name = if (abi.isNotEmpty() && urls.containsKey(small) && shaOf(small) != null) small else asset
+            val apk = urls[name]
+            val sha = shaOf(name)
             val notes = body.substringAfter("What's new:", "").substringBefore("Checksums").trim().lines().filter { it.isNotBlank() }.take(4).joinToString("\n")
             Info(build, apk, sha, notes)
         }

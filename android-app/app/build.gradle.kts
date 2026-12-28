@@ -26,7 +26,6 @@ android {
 
     defaultConfig {
         minSdk = 22
-        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         targetSdk = 34
         versionCode = (System.getenv("APP_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("APP_VERSION") ?: "0.1.0"
@@ -42,6 +41,16 @@ android {
                 keyAlias = "syncdeck"
                 keyPassword = System.getenv("SYNCDECK_KS_PASS") ?: ""
             }
+        }
+    }
+
+    // One small APK per processor type, plus one that fits all (older installs keep updating with it).
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = true
         }
     }
 

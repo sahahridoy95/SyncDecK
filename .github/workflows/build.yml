@@ -48,8 +48,14 @@ jobs:
         run: gradle assembleMobileRelease assembleTvRelease --no-daemon --stacktrace
       - name: Collect APKs
         run: |
-          cp android-app/app/build/outputs/apk/mobile/release/app-mobile-release.apk SyncDecK-phone.apk
-          cp android-app/app/build/outputs/apk/tv/release/app-tv-release.apk SyncDecK-tv.apk
+          O=android-app/app/build/outputs/apk
+          for pair in mobile:phone tv:tv; do
+            f=${pair%:*}; n=${pair#*:}
+            cp $O/$f/release/app-$f-universal-release.apk SyncDecK-$n.apk
+            cp $O/$f/release/app-$f-arm64-v8a-release.apk SyncDecK-$n-arm64.apk
+            cp $O/$f/release/app-$f-armeabi-v7a-release.apk SyncDecK-$n-arm32.apk
+          done
+          ls -l SyncDecK-*.apk
       - name: Show which key signed the APKs
         run: |
           AS=$(ls -d $ANDROID_HOME/build-tools/*/ | tail -1)apksigner
@@ -58,8 +64,7 @@ jobs:
         with:
           name: SyncDecK-android
           path: |
-            SyncDecK-phone.apk
-            SyncDecK-tv.apk
+            SyncDecK-*.apk
 
   windows:
     runs-on: windows-latest
@@ -118,7 +123,7 @@ jobs:
           MSG: ${{ github.event.head_commit.message }}
         run: |
           cd dist
-          for f in SyncDecK-phone.apk SyncDecK-tv.apk; do
+          for f in SyncDecK-*.apk; do
             sz=$(stat -c %s "$f"); echo "$f $sz bytes"
             test "$sz" -lt 62914560 || { echo "::error::$f is larger than 60 MB"; exit 1; }
           done
@@ -132,10 +137,10 @@ jobs:
             printf '%s\n' "$MSG" | head -n 1
             echo
             echo "Checksums (the apps check these before installing):"
-            for f in SyncDecK-phone.apk SyncDecK-tv.apk SyncDecK-Setup.exe; do echo "sha256 $(sha256sum "$f" | cut -d' ' -f1) $f"; done
+            for f in SyncDecK-*.apk SyncDecK-Setup.exe; do echo "sha256 $(sha256sum "$f" | cut -d' ' -f1) $f"; done
           } > ../body.md
           cat ../body.md
-      - name: Keep the game engine in its own release (so the main release shows only 3 files)
+      - name: Keep the game engine in its own release (so the main release shows only app files)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -162,6 +167,5 @@ jobs:
           overwrite_files: true
           body_path: body.md
           files: |
-            dist/SyncDecK-phone.apk
-            dist/SyncDecK-tv.apk
+            dist/SyncDecK-*.apk
             dist/SyncDecK-Setup.exe

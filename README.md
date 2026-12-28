@@ -25,6 +25,15 @@
   <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-tv.apk"><b>Android TV</b></a>
 </p>
 
+<p align="center">
+  <sub>Smaller downloads (about half the size) if you know your device: phone
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-phone-arm64.apk">64-bit</a> /
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-phone-arm32.apk">32-bit</a>, TV
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-tv-arm64.apk">64-bit</a> /
+  <a href="https://github.com/sahahridoy95/SyncDecK/releases/latest/download/SyncDecK-tv-arm32.apk">32-bit</a>.
+  Not sure? Use the main buttons above. In-app updates pick the small file by themselves.</sub>
+</p>
+
 These links always give the newest version. After the first install the apps update themselves.
 
 **Windows:** run `SyncDecK-Setup.exe` and follow the steps. It sits in the tray; click the icon to open the dashboard. Allow it on private networks when Windows asks. The installer is not code-signed, so SmartScreen may ask: choose *More info*, then *Run anyway*.
