@@ -63,7 +63,14 @@ object Theme {
             OK = Color.parseColor("#3F8F10"); BAD = Color.parseColor("#C0392B")
         }
         ACCENT = Color.parseColor(accents[cfg.accent] ?: "#22D3EE")
-        ON = Color.parseColor("#04202A") // the accents are bright in both themes, so text on them stays dark
+        ON = Color.parseColor("#04202A")
+        if (!dark) { // bright accents are hard to read on white: use a deeper shade and white text on it
+            val hsv = FloatArray(3)
+            Color.colorToHSV(ACCENT, hsv)
+            hsv[2] *= 0.6f
+            ACCENT = Color.HSVToColor(hsv)
+            ON = Color.WHITE
+        }
         CYAN = ACCENT; GREEN = OK
     }
 }

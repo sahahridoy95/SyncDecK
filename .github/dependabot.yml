@@ -9,3 +9,8 @@ updates:
   - package-ecosystem: gradle
     directory: /android-app
     schedule: {interval: monthly}
+    ignore:
+      # big jumps of the build tools and the video library need testing on real devices first
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.videolan.android:libvlc-all"
