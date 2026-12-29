@@ -320,6 +320,7 @@ class MainActivity : Activity() {
         root.addView(kit.section("Transfers"), kit.lp(top = 20, bottom = 8))
         transfersBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(transfersBox)
+        transfersSig = "\u0000" // so the list (or its empty note) is drawn on a fresh page
         return scroll
     }
 
