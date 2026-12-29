@@ -8,10 +8,16 @@ mkdir -p out
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 if [ "$sdk" -ge 23 ]; then adb install -r -g "$apk"; else adb install -r "$apk"; fi
 adb logcat -c
+# offline, so the pictures do not show the update card of a test build
+adb shell svc wifi disable || true
+adb shell svc data disable || true
 cat_name=android.intent.category.LAUNCHER
 [ "$flavour" = tv ] && cat_name=android.intent.category.LEANBACK_LAUNCHER
 adb shell monkey -p "$pkg" -c "$cat_name" 1
 sleep 25
+# close the welcome box before the pictures
+adb shell input keyevent 4
+sleep 3
 shot() { adb exec-out screencap -p > "out/$prefix-$1.png" 2>/dev/null || { adb shell screencap -p /sdcard/s.png; adb pull /sdcard/s.png "out/$prefix-$1.png"; }; }
 shot home
 for tab in "$@"; do

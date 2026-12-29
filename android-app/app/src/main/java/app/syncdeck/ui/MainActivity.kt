@@ -71,7 +71,7 @@ class MainActivity : Activity() {
         engine = Engine.get(this)
         kit = Kit.of(this)
         themeSig = sigOfTheme()
-        tab = (if (intent.hasExtra("tab")) intent.getIntExtra("tab", 0) else lastTab).coerceIn(0, 4)
+        tab = (if (intent.hasExtra("tab")) intent.getIntExtra("tab", 0) else lastTab).coerceIn(0, 3)
         askPermissions()
         SyncService.start(this)
 
@@ -114,9 +114,9 @@ class MainActivity : Activity() {
         sp.edit().putBoolean("done", true).apply()
         val tv = Kit.isTv
         val msg = if (tv) "1. Install SyncDecK on your phone and PC.\n2. Open this app on the TV, then tap the TV on your phone.\n3. Type the code shown here. Done."
-        else "1. Install SyncDecK on your other devices and connect all to the same Wi-Fi.\n2. Tap a device here, then type the 6-digit code it shows.\n3. Then use Files, Remote, Watch screen and games."
+        else "1. Install SyncDecK on your other devices and connect all to the same Wi-Fi.\n2. Tap a device here, then type the 6-digit code it shows.\n3. Then use Files, Remote, and Watch screen."
         android.app.AlertDialog.Builder(this).setTitle("Welcome to SyncDecK").setMessage(msg)
-            .setPositiveButton("Allow things") { _, _ -> showTab(4) }
+            .setPositiveButton("Allow") { _, _ -> showTab(3) }
             .setNegativeButton("Later", null).show()
     }
 
