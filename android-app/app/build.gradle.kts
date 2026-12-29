@@ -73,7 +73,7 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core:1.12.0") // FileProvider for in-app updates
+    implementation("androidx.core:core:1.20.0") // FileProvider for in-app updates
     implementation("org.nanohttpd:nanohttpd:2.3.1") // tiny local web server (no cloud)
     implementation("org.videolan.android:libvlc-all:3.6.0") // plays almost every video/audio format with sound, subtitles and tracks
 }
