@@ -15,9 +15,18 @@ cat_name=android.intent.category.LAUNCHER
 [ "$flavour" = tv ] && cat_name=android.intent.category.LEANBACK_LAUNCHER
 adb shell monkey -p "$pkg" -c "$cat_name" 1
 sleep 25
-# close the welcome box before the pictures
-adb shell input keyevent 4
-sleep 3
+# close the welcome box before the pictures (only if it is there, Back would leave the app)
+adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true
+adb pull /sdcard/u.xml u.xml >/dev/null 2>&1 || true
+later=$(python3 - <<'PY'
+import re,os
+x=open('u.xml',encoding='utf-8').read() if os.path.exists('u.xml') else ''
+m=re.search(r'text="(?i:later)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
+if m:
+    a,b,c,d=map(int,m.groups()); print((a+c)//2,(b+d)//2)
+PY
+)
+[ -z "$later" ] || { adb shell input tap $later; sleep 3; }
 shot() { adb exec-out screencap -p > "out/$prefix-$1.png" 2>/dev/null || { adb shell screencap -p /sdcard/s.png; adb pull /sdcard/s.png "out/$prefix-$1.png"; }; }
 shot home
 for tab in "$@"; do

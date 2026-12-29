@@ -276,8 +276,8 @@ class MainActivity : Activity() {
             setPadding(kit.dp(18), kit.dp(16), kit.dp(18), kit.dp(16))
             background = kit.shape(Theme.ACCENT, Theme.ACCENT, 0, 18)
         }
-        heroTitle = kit.text("Looking for devices", 20f, Theme.BG, true)
-        heroSub = kit.text("Everything stays on your Wi-Fi", 13f, Theme.BG)
+        heroTitle = kit.text("Looking for devices", 20f, Theme.ON, true)
+        heroSub = kit.text("Everything stays on your Wi-Fi", 13f, Theme.ON)
         hero.addView(heroTitle!!)
         hero.addView(heroSub!!, kit.lp(top = 2))
         root.addView(hero, kit.lp(top = 16))
@@ -296,7 +296,7 @@ class MainActivity : Activity() {
             num
         }
         root.addView(stats, kit.lp(top = 12))
-        root.addView(quickRow(), kit.lp(top = 12))
+        if (!Kit.isTv) root.addView(kit.button("Share screen") { toggleShare() }, kit.lp(top = 12))
         root.addView(kit.section("On this Wi-Fi"), kit.lp(top = 20, bottom = 8))
         devicesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(devicesBox)
@@ -343,15 +343,6 @@ class MainActivity : Activity() {
         return scroll
     }
 
-    /** Round icon buttons for things that act on every connected device at once. */
-    private fun quickRow(): View {
-        val row = LinearLayout(this)
-        if (!Kit.isTv) {
-            val t = kit.tile("screen", "Share screen") { toggleShare() }
-            row.addView(t, kit.weight(4, 4))
-        }
-        return row
-    }
 
     private fun toggleShare() {
         if (ScreenFeed.running) {

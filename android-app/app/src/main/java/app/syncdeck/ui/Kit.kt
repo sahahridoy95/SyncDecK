@@ -63,7 +63,7 @@ object Theme {
             OK = Color.parseColor("#3F8F10"); BAD = Color.parseColor("#C0392B")
         }
         ACCENT = Color.parseColor(accents[cfg.accent] ?: "#22D3EE")
-        ON = if (dark) Color.parseColor("#04202A") else Color.WHITE
+        ON = Color.parseColor("#04202A") // the accents are bright in both themes, so text on them stays dark
         CYAN = ACCENT; GREEN = OK
     }
 }
