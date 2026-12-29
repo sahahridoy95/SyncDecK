@@ -3,6 +3,7 @@
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
 ## Lighter app
+- Removed the game pad and game controller. The mouse, keyboard and media remote stay.
 - Calmer PC home page: no empty counters, one colour per theme, menu stays on narrow windows.
 - Update is offered on the home page; phone and TV check every time the app is opened.
 - Removed: Easy, Play (PC games), Board, Routines, Library, Live room, Draw, FTP, WebDAV and DLNA, plus charts, cleaner, health card, daily backup and voice features.

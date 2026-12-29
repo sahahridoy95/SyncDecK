@@ -55,7 +55,7 @@ These links always give the newest version. After the first install the apps upd
 | **Files** | Browse another device's shared folders, send files or a whole folder, play media straight from there, or make a guest link with a QR code. |
 | **Transfers** | Progress and speed, pause, resume and cancel. A broken download continues where it stopped. |
 | **Control** | Trackpad, keyboard, media keys, volume, brightness, power, sleep timer, apps and clipboard. |
-| **Screen and game pad** | Watch another device's screen. Use a phone as a game pad for the PC. |
+| **Screen** | Watch another device's screen and take a screenshot. |
 | **Safety** | Access level per device, security log, one-tap lock. |
 | **Updates** | Every app updates itself from inside the app. |
 
@@ -67,7 +67,7 @@ The PC, phone and TV apps use the same four tabs: **Devices, Files, Control, Set
 
 1. Start SyncDecK on two devices on the same Wi-Fi.
 2. Tap a device, choose **Pair**, and type the 6-digit code shown on the other one.
-3. Pick what to do: files, remote, screen, game pad.
+3. Pick what to do: files, remote, screen.
 
 ## Good to know
 
@@ -75,7 +75,6 @@ The PC, phone and TV apps use the same four tabs: **Devices, Files, Control, Set
 - Traffic on your Wi-Fi is not encrypted. Use it only on a network you trust.
 - Phone to PC control is full. Phone to Android TV needs the TV app's *SyncDecK TV Remote* turned on in the TV's Accessibility settings. A phone cannot press keys on another phone.
 - Changing brightness on Android needs *Modify system settings* allowed once (Settings, then Allow brightness control).
-- The game pad sends keyboard and mouse input. Games that only accept a real controller need a virtual controller driver, which is not included yet.
 - Updates install from inside the apps. On Android you tap *Update now* once and confirm Android's install screen.
 
 ## Build it yourself
@@ -99,7 +98,7 @@ cd android-app  && gradle assembleMobileRelease assembleTvRelease
 
 ## Protocol (v1)
 
-- UDP discovery on port 45454, HTTP on 45455, UDP input on 45457.
+- UDP discovery on port 45454, HTTP on 45455, UDP trackpad input on 45457.
 - Pairing: `POST /api/pair/request` shows a code on the target, `POST /api/pair/confirm` saves a shared random token on both sides. Later calls send `X-Peer-Id` and `X-Token`.
 - Remote control: `POST /api/ctl`. Live screen: `GET /api/screen` (MJPEG).
 
