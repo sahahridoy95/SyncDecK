@@ -31,6 +31,7 @@ class ScreenService : Service() {
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
     private var thread: HandlerThread? = null
+    private var size = Pair(0, 0)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -68,13 +69,28 @@ class ScreenService : Service() {
         p.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { stopSelf() }
         }, Handler(mainLooper))
+        thread = HandlerThread("syncdeck-screen").also { it.start() }
+        val (w, h, dpi) = measure()
+        display = p.createVirtualDisplay(
+            "SyncDecK", w, h, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            newReader(w, h).surface, null, null
+        )
+        ScreenFeed.running = true
+        Engine.get(this).touch()
+    }
+
+    /** Picture size for the screen as it is turned now (longest side of the width capped at 960). */
+    @Suppress("DEPRECATION")
+    private fun measure(): Triple<Int, Int, Int> {
         val dm = DisplayMetrics()
         (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(dm)
-        val scale = if (dm.widthPixels > 960) 960f / dm.widthPixels else 1f
-        val w = (dm.widthPixels * scale).toInt() and 1.inv()
-        val h = (dm.heightPixels * scale).toInt() and 1.inv()
-        val th = HandlerThread("syncdeck-screen").also { it.start() }
-        thread = th
+        val longest = maxOf(dm.widthPixels, dm.heightPixels)
+        val scale = if (longest > 1280) 1280f / longest else 1f
+        return Triple((dm.widthPixels * scale).toInt() and 1.inv(), (dm.heightPixels * scale).toInt() and 1.inv(), dm.densityDpi)
+    }
+
+    private fun newReader(w: Int, h: Int): ImageReader {
+        size = Pair(w, h)
         val r = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
         reader = r
         var lastAt = 0L
@@ -101,13 +117,23 @@ class ScreenService : Service() {
             } finally {
                 img.close()
             }
-        }, Handler(th.looper))
-        display = p.createVirtualDisplay(
-            "SyncDecK", w, h, dm.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            r.surface, null, null
-        )
-        ScreenFeed.running = true
-        Engine.get(this).touch()
+        }, Handler(thread!!.looper))
+        return r
+    }
+
+    /** The phone was turned: resize the picture so taps still land on the right spot. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val d = display ?: return
+        val (w, h, dpi) = measure()
+        if (Pair(w, h) == size) return
+        try {
+            val old = reader
+            d.resize(w, h, dpi)
+            d.surface = newReader(w, h).surface
+            old?.close()
+        } catch (_: Exception) {
+        }
     }
 
     override fun onDestroy() {

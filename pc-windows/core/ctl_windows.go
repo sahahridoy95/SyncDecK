@@ -28,6 +28,7 @@ var (
 
 	pSendInput     = user32.NewProc("SendInput")
 	pGetSystemMetr = user32.NewProc("GetSystemMetrics")
+	pGetCursorPos  = user32.NewProc("GetCursorPos")
 	pSetDPIAware   = user32.NewProc("SetProcessDPIAware")
 	pGetDC         = user32.NewProc("GetDC")
 	pReleaseDC     = user32.NewProc("ReleaseDC")
@@ -418,6 +419,10 @@ func osScreenJPEG(maxW, quality int) ([]byte, error) {
 			d := img.PixOffset(x, y)
 			img.Pix[d], img.Pix[d+1], img.Pix[d+2], img.Pix[d+3] = px[s+2], px[s+1], px[s], 255
 		}
+	}
+	var pt struct{ X, Y int32 }
+	if r, _, _ := pGetCursorPos.Call(uintptr(unsafe.Pointer(&pt))); r != 0 {
+		drawPointer(img, int(pt.X)/step, int(pt.Y)/step) // the capture itself has no mouse pointer
 	}
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: quality}); err != nil {

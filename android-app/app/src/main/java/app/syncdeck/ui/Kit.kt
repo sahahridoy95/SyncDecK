@@ -45,6 +45,16 @@ object Theme {
         "cyan" to "#22D3EE", "green" to "#22C55E", "violet" to "#8B5CF6", "orange" to "#F59E0B", "blue" to "#3B82F6"
     )
 
+    private val darkAccents = mapOf(
+        "cyan" to "#2EE6FF", "green" to "#4ADE80", "violet" to "#B79CFF", "orange" to "#FFC043", "blue" to "#6FB1FF"
+    )
+
+    private fun mix(a: Int, b: Int, t: Float) = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt()
+    )
+
     fun load(ctx: Context) {
         val cfg = Engine.get(ctx).config
         Bn.on = cfg.lang == "bn"
@@ -54,8 +64,8 @@ object Theme {
             else -> (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         }
         if (dark) {
-            BG = Color.parseColor("#0B0D11"); CARD = Color.parseColor("#14181F"); CARD2 = Color.parseColor("#1A1F28")
-            LINE = Color.parseColor("#242A35"); TEXT = Color.parseColor("#E8EBF1"); MUTED = Color.parseColor("#8B94A5")
+            BG = Color.parseColor("#0E1117"); CARD = Color.parseColor("#1B212C"); CARD2 = Color.parseColor("#272F3D")
+            LINE = Color.parseColor("#3E495C"); TEXT = Color.parseColor("#F4F7FB"); MUTED = Color.parseColor("#B4BECD")
             OK = Color.parseColor("#A3E635"); BAD = Color.parseColor("#F87171")
         } else {
             BG = Color.parseColor("#F3F5F9"); CARD = Color.parseColor("#FFFFFF"); CARD2 = Color.parseColor("#EEF1F6")
@@ -64,6 +74,10 @@ object Theme {
         }
         ACCENT = Color.parseColor(accents[cfg.accent] ?: "#22D3EE")
         ON = Color.parseColor("#04202A")
+        if (dark) { // brighter accents, and a touch of the chosen colour in every surface so the scheme shows
+            ACCENT = Color.parseColor(darkAccents[cfg.accent] ?: "#2EE6FF")
+            BG = mix(BG, ACCENT, 0.04f); CARD = mix(CARD, ACCENT, 0.08f); CARD2 = mix(CARD2, ACCENT, 0.12f); LINE = mix(LINE, ACCENT, 0.28f)
+        }
         if (!dark) { // bright accents are hard to read on white: use a deeper shade and white text on it
             val hsv = FloatArray(3)
             Color.colorToHSV(ACCENT, hsv)

@@ -70,6 +70,8 @@ type ctlReq struct {
 	V  float64 `json:"v"`
 	X  float64 `json:"x"`
 	Y  float64 `json:"y"`
+	X2 float64 `json:"x2"`
+	Y2 float64 `json:"y2"`
 	P  string  `json:"p"`
 	T  string  `json:"t"`
 }
@@ -147,6 +149,22 @@ func (a *App) apiCtl(w http.ResponseWriter, r *http.Request) {
 		osMouseAbs(q.X, q.Y)
 		osMouseButton("l", true)
 		osMouseButton("l", false)
+	case "long", "rclick":
+		osMouseAbs(q.X, q.Y)
+		osMouseButton("r", true)
+		osMouseButton("r", false)
+	case "swipe": // press, move and release: drags windows, files and selections
+		osMouseAbs(q.X, q.Y)
+		osMouseButton("l", true)
+		const steps = 12
+		for i := 1; i <= steps; i++ {
+			time.Sleep(15 * time.Millisecond)
+			f := float64(i) / steps
+			osMouseAbs(q.X+(q.X2-q.X)*f, q.Y+(q.Y2-q.Y)*f)
+		}
+		osMouseButton("l", false)
+	case "view": // a paired device wants to show its own screen here
+		a.askView(r.Header.Get("X-Peer-Id"))
 	case "mdown":
 		osMouseButton(q.K, true)
 	case "mup":

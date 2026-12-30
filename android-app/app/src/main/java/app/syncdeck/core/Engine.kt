@@ -562,6 +562,7 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
                     val who = authPeer(session) ?: return err(401, "not paired")
                     if (e.config.levelRank(e.config.level(who)) < 3) return err(403, "no permission")
                     val q = if (session.method == Method.POST) body(session) else JSONObject().put("a", session.parms["a"] ?: "")
+                    q.put("peer", who)
                     return out(Reply(200, Control.handle(e.context, q)))
                 }
                 "/api/screen" -> {

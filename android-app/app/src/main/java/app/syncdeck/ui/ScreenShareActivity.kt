@@ -5,13 +5,21 @@ import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
+import app.syncdeck.BuildConfig
+import app.syncdeck.core.Engine
+import app.syncdeck.core.Inject
+import app.syncdeck.core.ScreenFeed
+import org.json.JSONObject
 import app.syncdeck.core.ScreenService
 
 /** Asks Android for permission to capture the screen, then starts the sharing service. */
 class ScreenShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (ScreenFeed.running) { showThere(); finish(); return }
         try {
             val m = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             @Suppress("DEPRECATION")
@@ -28,7 +36,24 @@ class ScreenShareActivity : Activity() {
         if (requestCode == 77 && resultCode == RESULT_OK && data != null) {
             ScreenService.start(this, resultCode, data)
             Toast.makeText(this, "Sharing your screen with paired devices", Toast.LENGTH_LONG).show()
+            showThere()
+            if (!BuildConfig.TV && Inject.impl == null)
+                Toast.makeText(this, "To let them control this phone, turn on SyncDecK Remote in Settings, Accessibility", Toast.LENGTH_LONG).show()
         }
         finish()
+    }
+
+    /** Asks the chosen device to open a view of this screen. */
+    private fun showThere() {
+        val id = intent.getStringExtra("showOn") ?: return
+        val app = applicationContext
+        val engine = Engine.get(app)
+        Thread {
+            var waited = 0
+            while (!ScreenFeed.running && waited++ < 50) Thread.sleep(100)
+            val d = engine.discovery.find(id) ?: return@Thread
+            val ok = try { engine.ctl(d, JSONObject().put("a", "view")).optBoolean("ok", true) } catch (_: Exception) { false }
+            if (!ok) Handler(Looper.getMainLooper()).post { Toast.makeText(app, "That device could not open the view", Toast.LENGTH_LONG).show() }
+        }.start()
     }
 }

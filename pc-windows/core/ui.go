@@ -89,6 +89,7 @@ func (a *App) uiState(w http.ResponseWriter, r *http.Request) {
 	a.Cfg.mu.Unlock()
 	st := map[string]any{
 		"self":      a.Self,
+		"view":      a.takeView(),
 		"online":    devs,
 		"offline":   offline,
 		"speedCap":  a.Cfg.GetSpeedCap(),

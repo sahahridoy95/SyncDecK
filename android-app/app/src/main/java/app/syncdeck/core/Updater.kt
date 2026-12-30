@@ -113,7 +113,7 @@ object Updater {
      * [done] gets null on success, or a short reason on failure. [conflict] is true when the old copy
      * was signed with a different key and must be removed once.
      */
-    fun install(act: Activity, f: File, done: (String?, Boolean) -> Unit): Boolean {
+    fun install(act: Activity, f: File, copied: (Int) -> Unit, done: (String?, Boolean) -> Unit): Boolean {
         if (Build.VERSION.SDK_INT >= 26 && !act.packageManager.canRequestPackageInstalls()) {
             try {
                 act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.packageName)))
@@ -151,7 +151,23 @@ object Updater {
             if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             val id = pi.createSession(params)
             pi.openSession(id).use { s ->
-                f.inputStream().use { inp -> s.openWrite("app.apk", 0, f.length()).use { out -> inp.copyTo(out); s.fsync(out) } }
+                f.inputStream().use { inp ->
+                    s.openWrite("app.apk", 0, f.length()).use { out ->
+                        val buf = ByteArray(65536)
+                        var done0 = 0L
+                        var last = -1
+                        while (true) {
+                            val n = inp.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            done0 += n
+                            val p = (done0 * 100 / f.length()).toInt()
+                            if (p != last) { last = p; copied(p) }
+                        }
+                        s.fsync(out)
+                    }
+                }
+                copied(-1)
                 val flags = if (Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0
                 val intent = Intent(action).setPackage(act.packageName)
                 s.commit(android.app.PendingIntent.getBroadcast(act, id, intent, flags or android.app.PendingIntent.FLAG_UPDATE_CURRENT).intentSender)
@@ -171,35 +187,41 @@ object Updater {
 
     /**
      * The whole update in one call: download, install, and tell the user in plain words what happened.
-     * [say] is called on the UI thread with short status text.
+     * [progress] gets 0..100, or -1 while Android works without a number. [say] gets a short status and
+     * whether the person can try again. Both run on the UI thread.
      */
-    fun run(act: Activity, i: Info, progress: (Int) -> Unit = {}, say: (String) -> Unit) {
-        say("Downloading 0%")
+    fun run(act: Activity, i: Info, progress: (Int) -> Unit, say: (String, Boolean) -> Unit) {
+        progress(0)
+        say("Downloading 0%", false)
         Thread {
-            val f = download(act, i) { p -> act.runOnUiThread { progress(p); say("Downloading $p%") } }
-            act.runOnUiThread {
-                if (f == null) { say("Download failed. Tap to try again"); return@runOnUiThread }
-                progress(100)
-                say("Installing...")
-                val started = install(act, f) { err, conflict ->
-                    act.runOnUiThread {
-                        when {
-                            err == null -> say("Updated")
-                            conflict -> {
-                                say("Remove the old copy once")
-                                android.app.AlertDialog.Builder(act)
-                                    .setTitle("One-time step")
-                                    .setMessage("This copy was signed with a different key. Remove it, then install the new one. Your pairings will be asked again once.")
-                                    .setPositiveButton("Remove old") { _, _ -> uninstallSelf(act) }
-                                    .setNegativeButton("Later", null)
-                                    .show()
-                            }
-                            else -> say("Not installed: $err. Tap to try again")
+            val f = download(act, i) { p -> act.runOnUiThread { progress(p); say("Downloading $p%", false) } }
+            if (f == null) {
+                act.runOnUiThread { say("Download failed. Check the internet and try again", true) }
+                return@Thread
+            }
+            val started = install(act, f, { p ->
+                act.runOnUiThread {
+                    progress(p)
+                    say(if (p < 0) "Installing..." else "Preparing to install $p%", false)
+                }
+            }) { err, conflict ->
+                act.runOnUiThread {
+                    when {
+                        err == null -> { progress(100); say("Updated", false) }
+                        conflict -> {
+                            say("Remove the old copy once", true)
+                            android.app.AlertDialog.Builder(act)
+                                .setTitle("One-time step")
+                                .setMessage("This copy was signed with a different key. Remove it, then install the new one. Your pairings will be asked again once.")
+                                .setPositiveButton("Remove old") { _, _ -> uninstallSelf(act) }
+                                .setNegativeButton("Later", null)
+                                .show()
                         }
+                        else -> say("Not installed: $err", true)
                     }
                 }
-                if (!started) say("Allow installs, then tap again")
             }
+            if (!started) act.runOnUiThread { say("Allow installs from SyncDecK, then tap Update again", true) }
         }.start()
     }
 }

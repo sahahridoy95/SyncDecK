@@ -38,19 +38,23 @@ type App struct {
 	UDPPort  int
 	HTTPPort int
 
-	pairMu  sync.Mutex
-	pend    *pending
-	uiToken string
-	srv     *http.Server
-	client  *http.Client // short timeout, for small requests
-	stream  *http.Client // no overall timeout, for big files
-	Lim     *Limiter
-	Tr      *Transfers
-	Stats   *Stats
-	Sec     *SecLog
-	sleep   sleepTimer
-	guard   *pairGuard
-	quit    chan struct{}
+	pairMu   sync.Mutex
+	pend     *pending
+	viewMu   sync.Mutex
+	viewReq  string    // device that asked to show its screen here
+	viewSeen time.Time // last time a dashboard window asked for news
+	ShowUI   func()    // opens the dashboard window (set by the Windows program)
+	uiToken  string
+	srv      *http.Server
+	client   *http.Client // short timeout, for small requests
+	stream   *http.Client // no overall timeout, for big files
+	Lim      *Limiter
+	Tr       *Transfers
+	Stats    *Stats
+	Sec      *SecLog
+	sleep    sleepTimer
+	guard    *pairGuard
+	quit     chan struct{}
 
 	inputConn net.PacketConn
 	linkMu    sync.Mutex

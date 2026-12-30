@@ -55,7 +55,7 @@ These links always give the newest version. After the first install the apps upd
 | **Files** | Browse another device's shared folders, send files or a whole folder, play media straight from there, or make a guest link with a QR code. |
 | **Transfers** | Progress and speed, pause, resume and cancel. A broken download continues where it stopped. |
 | **Control** | Trackpad, keyboard, media keys, volume, brightness, power, sleep timer, apps and clipboard. |
-| **Screen** | Watch another device's screen and take a screenshot. |
+| **Screen** | See another device live and control it: tap, drag, scroll, type, Back and Home. Show your own screen on a PC, phone or TV, and take screenshots. A TV only watches. |
 | **Safety** | Access level per device, security log, one-tap lock. |
 | **Updates** | Every app updates itself from inside the app. |
 
@@ -73,7 +73,9 @@ The PC, phone and TV apps use the same four tabs: **Devices, Files, Control, Set
 
 - Screen sharing sends the picture only, without sound.
 - Traffic on your Wi-Fi is not encrypted. Use it only on a network you trust.
-- Phone to PC control is full. Phone to Android TV needs the TV app's *SyncDecK TV Remote* turned on in the TV's Accessibility settings. A phone cannot press keys on another phone.
+- To control a phone or TV, turn on *SyncDecK Remote* in its Accessibility settings. On Android 13 and newer you may first need *Allow restricted settings* on the app's info page. A phone also has to tap *Share screen* each time before it can be seen.
+- Android 7 and newer replay taps and drags. Android 5.1 and 6 can tap, hold and scroll, but not drag freely.
+- Screen sharing mirrors the screen. It does not add a second monitor to your PC.
 - Changing brightness on Android needs *Modify system settings* allowed once (Settings, then Allow brightness control).
 - Updates install from inside the apps. On Android you tap *Update now* once and confirm Android's install screen.
 

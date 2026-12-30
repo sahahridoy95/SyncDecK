@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">SyncDecK</string>
+
+    <string name="access_label">SyncDecK Remote</string>
+    <string name="access_desc">Lets your own paired phone or PC on the same Wi-Fi tap, swipe, type and press Back and Home on this device. Nothing is read or sent to the internet.</string>
 </resources>

@@ -160,22 +160,9 @@ class MainActivity : Activity() {
     private fun showUpdate() {
         val box = updateBox ?: return
         val i = updateInfo ?: return
-        box.removeAllViews()
+        if (box.childCount > 0) return
         box.visibility = View.VISIBLE
-        box.addView(kit.text("New version ready", 16f, bold = true))
-        if (i.notes.isNotEmpty()) box.addView(kit.text(i.notes, 12f, Theme.MUTED), kit.lp(top = 6))
-        val b = kit.button("Update now", true) {}
-        val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            visibility = View.GONE
-            progressTintList = android.content.res.ColorStateList.valueOf(Theme.ACCENT)
-        }
-        b.setOnClickListener {
-            bar.visibility = View.VISIBLE
-            Updater.run(this, i, { p -> bar.progress = p }) { b.text = it }
-        }
-        box.addView(bar, kit.lp(top = 10))
-        box.addView(b, kit.lp(top = 10))
+        UpdateView.fill(this, kit, box, i)
     }
 
     override fun onPause() {
@@ -216,7 +203,8 @@ class MainActivity : Activity() {
             2 -> groupPage("Control", "Remote, keyboard, mouse and screen") { d ->
                 val l = ArrayList<Pair<String, () -> Unit>>()
                 l.add("Remote" to { startActivity(Intent(this, RemoteActivity::class.java).putExtra("id", d.id)) })
-                l.add("Watch screen" to { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", d.id)) })
+                l.add((if (Kit.isTv) "Watch screen" else "Screen control") to { startActivity(Intent(this, ScreenViewActivity::class.java).putExtra("id", d.id)) })
+                if (!Kit.isTv) l.add("Show my screen" to { startActivity(Intent(this, ScreenShareActivity::class.java).putExtra("showOn", d.id)) })
                 if (d.type != "pc") l.add("Ring" to { startActivity(Intent(this, DeviceActivity::class.java).putExtra("id", d.id).putExtra("do", "ring")) })
                 l
             }

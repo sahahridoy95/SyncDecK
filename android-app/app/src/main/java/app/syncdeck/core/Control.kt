@@ -19,6 +19,8 @@ import java.io.InputStream
 interface Injector {
     fun key(k: String): Boolean
     fun tap(x: Float, y: Float): Boolean
+    fun longPress(x: Float, y: Float): Boolean
+    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long): Boolean
     fun text(s: String): Boolean
     fun lock(): Boolean
 }
@@ -30,6 +32,8 @@ object Inject {
 /** Runs remote actions that another paired device asked this Android device to do. */
 object Control {
     private val main = Handler(Looper.getMainLooper())
+
+    private const val TURN_ON = "Turn on SyncDecK Remote on that device (Settings, Accessibility)"
 
     private fun fail(msg: String): JSONObject { Diag.add("control: " + msg); return JSONObject().put("ok", false).put("error", msg) }
 
@@ -97,15 +101,33 @@ object Control {
                     Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, (target.coerceIn(1, 100) * 255 / 100))
                 }
                 "key", "keydown" -> {
-                    val inj = Inject.impl ?: return fail("Turn on SyncDecK TV Remote on that TV (Settings, Accessibility)")
+                    val inj = Inject.impl ?: return fail(TURN_ON)
                     if (!inj.key(q.optString("k"))) return fail("That key did nothing")
                 }
                 "tap" -> {
-                    val inj = Inject.impl ?: return fail("This device cannot be tapped remotely")
+                    val inj = Inject.impl ?: return fail(TURN_ON)
                     if (!inj.tap(q.optDouble("x").toFloat(), q.optDouble("y").toFloat())) return fail("Tap not supported on this Android version")
                 }
+                "long", "rclick" -> {
+                    val inj = Inject.impl ?: return fail(TURN_ON)
+                    if (!inj.longPress(q.optDouble("x").toFloat(), q.optDouble("y").toFloat())) return fail("Long press did not work there")
+                }
+                "swipe" -> {
+                    val inj = Inject.impl ?: return fail(TURN_ON)
+                    if (!inj.swipe(q.optDouble("x").toFloat(), q.optDouble("y").toFloat(), q.optDouble("x2").toFloat(), q.optDouble("y2").toFloat(), q.optLong("n", 250L)))
+                        return fail("Swipe did not work there")
+                }
+                "view" -> {
+                    val peer = q.optString("peer")
+                    main.post {
+                        try {
+                            ctx.startActivity(Intent(ctx, app.syncdeck.ui.ScreenViewActivity::class.java).putExtra("id", peer).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
                 "text" -> {
-                    val inj = Inject.impl ?: return fail("This device cannot type remotely")
+                    val inj = Inject.impl ?: return fail(TURN_ON)
                     if (!inj.text(q.optString("s"))) return fail("No text box is selected on that device")
                 }
                 "ring" -> {
@@ -213,12 +235,12 @@ object ScreenFeed {
     fun next(after: Long): Pair<Long, ByteArray>? {
         synchronized(lock) {
             var waited = 0
-            while (running && seq == after && waited < 10) {
+            while (running && seq == after && waited < 2) {
                 lock.wait(1000)
                 waited++
             }
             val f = frame
-            return if (running && f != null && seq != after) Pair(seq, f) else null
+            return if (running && f != null) Pair(seq, f) else null
         }
     }
 

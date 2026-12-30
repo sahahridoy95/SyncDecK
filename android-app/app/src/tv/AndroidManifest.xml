@@ -8,19 +8,5 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Optional: lets a phone or PC press arrows, OK, Back and Home on this TV. Off until the user turns it on. -->
-        <service
-            android:name=".TvAccessService"
-            android:exported="true"
-            android:label="@string/access_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
-        </service>
     </application>
 </manifest>

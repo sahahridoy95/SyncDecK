@@ -140,8 +140,8 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
                 catch (_: Exception) { openAppInfo() }
             })
         }
-        if (BuildConfig.TV) {
-            perm.addView(permRow("TV remote service", app.syncdeck.core.Inject.impl != null || accessOn()) {
+        run {
+            perm.addView(permRow(if (BuildConfig.TV) "TV remote service" else "Let others control this phone", app.syncdeck.core.Inject.impl != null || accessOn()) {
                 try { act.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) { openAppInfo() }
             })
         }
@@ -169,12 +169,13 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
         about.addView(kit.text("SyncDecK", 18f, bold = true))
         about.addView(kit.text("Free and open source. No cloud. Your devices talk over your own Wi-Fi.", 13f, Theme.MUTED))
         about.addView(kit.text("Version  " + BuildConfig.VERSION_NAME + " (build " + BuildConfig.VERSION_CODE + ")", 14f), kit.lp(top = 12))
-        about.addView(kit.text("Developer  Hridoy Saha", 14f))
-        about.addView(kit.text("Made with  Claude and GitHub", 14f))
         val result = kit.text("", 13f, Theme.MUTED)
         about.addView(kit.button("Check for updates") { checkUpdate(result) }, kit.lp(top = 12))
         about.addView(result, kit.lp(top = 6))
+        updateBox = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        about.addView(updateBox, kit.lp(top = 6))
         root.addView(about)
+        root.addView(developerCard(), kit.lp(top = 12))
 
         val quit = kit.button("Quit SyncDecK") {
             act.stopService(Intent(act, SyncService::class.java))
@@ -184,6 +185,28 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
         quit.setTextColor(Theme.BAD)
         root.addView(quit, kit.lp(top = 22))
         return scroll
+    }
+
+    /** Who made the app: initials badge, name and a link to the source. */
+    private fun developerCard(): View {
+        val c = kit.card().apply { gravity = android.view.Gravity.CENTER_HORIZONTAL; background = kit.shape(Theme.CARD, Theme.ACCENT, 2, 20) }
+        val badge = kit.text("HS", 26f, Theme.ON, true).apply {
+            gravity = android.view.Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(Theme.ACCENT, Theme.accent2())
+            ).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
+        }
+        c.addView(badge, LinearLayout.LayoutParams(kit.dp(76), kit.dp(76)).apply { topMargin = kit.dp(6) })
+        fun line(t: String, sp: Float, color: Int, bold: Boolean, top: Int) =
+            c.addView(kit.text(t, sp, color, bold).apply { gravity = android.view.Gravity.CENTER }, kit.lp(top = top))
+        line("Hridoy Saha", 20f, Theme.TEXT, true, 10)
+        line("Developer of SyncDecK", 13f, Theme.ACCENT, true, 2)
+        line("Made in Bangladesh, with help from Claude", 12f, Theme.MUTED, false, 6)
+        c.addView(kit.button("View on GitHub", true) {
+            try { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/sahahridoy95/SyncDecK"))) }
+            catch (_: Exception) { Toast.makeText(act, "github.com/sahahridoy95/SyncDecK", Toast.LENGTH_LONG).show() }
+        }, kit.lp(top = 12))
+        return c
     }
 
     private fun accessOn(): Boolean = try {
@@ -204,6 +227,8 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
         return r
     }
 
+    private var updateBox: LinearLayout? = null
+
     private fun checkUpdate(out: TextView) {
         out.text = "Checking..."
         Thread {
@@ -213,9 +238,8 @@ class SettingsPage(private val act: Activity, private val kit: Kit, private val 
                     i == null -> out.text = "No internet. Cannot check right now."
                     !Updater.isNewer(i) -> out.text = "You have the latest version."
                     else -> {
-                        out.text = "A new version is ready. Tap here to install it."
-                        out.setTextColor(Theme.ACCENT)
-                        out.setOnClickListener { Updater.run(act, i) { out.text = it } }
+                        out.text = ""
+                        updateBox?.let { it.visibility = View.VISIBLE; UpdateView.fill(act, kit, it, i) }
                     }
                 }
             }

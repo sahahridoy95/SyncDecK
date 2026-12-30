@@ -53,6 +53,7 @@ func startedInBackground() bool {
 
 func run(app *core.App) {
 	go func() { time.Sleep(6 * time.Second); core.EnsureFirewall() }()
+	app.ShowUI = func() { openBrowser(app.DashboardURL()) }
 	systray.Run(func() {
 		systray.SetIcon(core.IconICO())
 		systray.SetTooltip("SyncDecK")

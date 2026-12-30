@@ -1,63 +1,162 @@
 package app.syncdeck.ui
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import app.syncdeck.BuildConfig
 import app.syncdeck.core.Engine
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.Executors
 
-/** Shows another device's live screen. Touch sends a tap there (PC, or a TV with its remote service on). */
+/**
+ * Shows another device's live screen. On a phone it also controls it: tap, hold (right click),
+ * drag, two-finger scroll, typing and the system buttons. A TV only watches.
+ */
 class ScreenViewActivity : Activity() {
     private lateinit var engine: Engine
     private lateinit var image: ImageView
     private lateinit var note: TextView
+    private val sender = Executors.newSingleThreadExecutor() // keeps actions in the order they were made
     @Volatile private var running = false
     private var devId = ""
     private var bw = 0
     private var bh = 0
 
+    private var downX = 0f
+    private var downY = 0f
+    private var downAt = 0L
+    private var lastY = 0f
+    private var twoFingers = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         engine = Engine.get(this)
+        Theme.load(this)
         val kit = Kit.of(this)
         devId = intent.getStringExtra("id") ?: ""
-        val root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF000000.toInt()) }
+        val stage = FrameLayout(this)
         image = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-        root.addView(image, FrameLayout.LayoutParams(-1, -1))
+        stage.addView(image, FrameLayout.LayoutParams(-1, -1))
         note = kit.text("Connecting...", 15f, Theme.MUTED)
-        root.addView(note, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER))
+        note.gravity = Gravity.CENTER
+        stage.addView(note, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
+        if (!BuildConfig.TV) {
+            image.setOnTouchListener { v, e -> onTouch(v, e) }
+            root.addView(bar(kit))
+        }
         setContentView(root)
-        image.setOnTouchListener { v, e -> onTouch(v, e) }
+    }
+
+    private fun bar(kit: Kit): View {
+        val row = LinearLayout(this).apply { setPadding(kit.dp(6), kit.dp(6), kit.dp(6), kit.dp(6)) }
+        fun add(label: String, run: () -> Unit) {
+            row.addView(kit.button(label) { run() }.apply { setPadding(kit.dp(14), kit.dp(8), kit.dp(14), kit.dp(8)) },
+                LinearLayout.LayoutParams(-2, -2).apply { setMargins(kit.dp(3), 0, kit.dp(3), 0) })
+        }
+        val pc = engine.discovery.find(devId)?.type == "pc"
+        fun key(label: String, k: String) = add(label) { send(JSONObject().put("a", "key").put("k", k)) }
+        if (pc) {
+            add("Keyboard") { typeText() }
+            key("Enter", "enter"); key("Backspace", "backspace"); key("Esc", "esc"); key("Start", "win"); key("Switch", "alt+tab")
+        } else {
+            key("Back", "back"); key("Home", "home"); key("Recent", "recents")
+            add("Keyboard") { typeText() }
+            key("Backspace", "backspace"); key("Notifications", "notifications")
+        }
+        add("Send file") { startActivity(Intent(this, DeviceActivity::class.java).putExtra("id", devId)) }
+        return HorizontalScrollView(this).apply { setBackgroundColor(Theme.CARD); addView(row) }
+    }
+
+    private fun typeText() {
+        val box = EditText(this)
+        AlertDialog.Builder(this).setTitle("Type on that device").setView(box)
+            .setPositiveButton("Send") { _, _ -> send(JSONObject().put("a", "text").put("s", box.text.toString())) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun send(o: JSONObject) {
+        val d = engine.discovery.find(devId) ?: return
+        sender.execute {
+            val err = try {
+                val r = engine.ctl(d, o)
+                if (r.optBoolean("ok", true)) null else r.optString("error", "That did not work")
+            } catch (_: Exception) {
+                "No answer from that device"
+            }
+            if (err != null) runOnUiThread { Toast.makeText(this, err, Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    /** A point on this view as 0..1 of the other screen. */
+    private fun map(v: View, x: Float, y: Float): Pair<Double, Double> {
+        val s = Math.min(v.width.toFloat() / bw, v.height.toFloat() / bh)
+        val dw = bw * s
+        val dh = bh * s
+        return Pair(((x - (v.width - dw) / 2) / dw).coerceIn(0f, 1f).toDouble(), ((y - (v.height - dh) / 2) / dh).coerceIn(0f, 1f).toDouble())
     }
 
     private fun onTouch(v: View, e: MotionEvent): Boolean {
-        if (e.action != MotionEvent.ACTION_UP || bw == 0) return true
-        val vw = v.width.toFloat()
-        val vh = v.height.toFloat()
-        val s = Math.min(vw / bw, vh / bh)
-        val dw = bw * s
-        val dh = bh * s
-        val ox = (vw - dw) / 2
-        val oy = (vh - dh) / 2
-        val x = ((e.x - ox) / dw).coerceIn(0f, 1f)
-        val y = ((e.y - oy) / dh).coerceIn(0f, 1f)
-        val d = engine.discovery.find(devId) ?: return true
-        Thread {
-            try { engine.ctl(d, JSONObject().put("a", "tap").put("x", x.toDouble()).put("y", y.toDouble())) } catch (_: Exception) {}
-        }.start()
+        if (bw == 0) return true
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; lastY = e.y; downAt = e.eventTime; twoFingers = false }
+            MotionEvent.ACTION_POINTER_DOWN -> { twoFingers = true; lastY = e.getY(0) }
+            MotionEvent.ACTION_MOVE -> if (twoFingers && e.pointerCount >= 2) {
+                val step = 40 * resources.displayMetrics.density
+                val dy = e.getY(0) - lastY
+                if (Math.abs(dy) >= step) {
+                    lastY = e.getY(0)
+                    scroll(v, e.getX(0), e.getY(0), dy > 0)
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                if (twoFingers) return true
+                val slop = ViewConfiguration.get(this).scaledTouchSlop
+                val from = map(v, downX, downY)
+                val held = e.eventTime - downAt
+                val o = JSONObject().put("x", from.first).put("y", from.second)
+                if (Math.hypot((e.x - downX).toDouble(), (e.y - downY).toDouble()) > slop) {
+                    val to = map(v, e.x, e.y)
+                    o.put("a", "swipe").put("x2", to.first).put("y2", to.second).put("n", held.coerceIn(120L, 1500L))
+                } else {
+                    o.put("a", if (held >= ViewConfiguration.getLongPressTimeout()) "long" else "tap")
+                }
+                send(o)
+            }
+        }
         return true
+    }
+
+    /** Two fingers moved: scroll a PC with its wheel, a phone or TV with a short swipe. */
+    private fun scroll(v: View, x: Float, y: Float, down: Boolean) {
+        if (engine.discovery.find(devId)?.type == "pc") {
+            send(JSONObject().put("a", "scroll").put("dy", if (down) -1 else 1))
+        } else {
+            val p = map(v, x, y)
+            val to = (p.second + if (down) 0.2 else -0.2).coerceIn(0.05, 0.95)
+            send(JSONObject().put("a", "swipe").put("x", p.first).put("y", p.second).put("x2", p.first).put("y2", to).put("n", 180))
+        }
     }
 
     override fun onStart() {
@@ -74,6 +173,11 @@ class ScreenViewActivity : Activity() {
     override fun onResume() {
         super.onResume()
         engine.touch()
+    }
+
+    override fun onDestroy() {
+        sender.shutdown()
+        super.onDestroy()
     }
 
     private fun readLine(i: InputStream): String? {
