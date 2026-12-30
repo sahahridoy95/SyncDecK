@@ -24,6 +24,16 @@ for tab in Home "$@"; do
   shot "$(echo "$tab" | tr 'A-Z' 'a-z')"
   i=$((i+1))
 done
+# dark mode pictures, where the system can be switched (Android 10 and newer)
+if [ "$sdk" -ge 29 ]; then
+  adb shell cmd uimode night yes || true
+  for t in 0:home-dark 3:settings-dark; do
+    adb shell am start -S -n "$pkg/app.syncdeck.ui.MainActivity" --ei tab "${t%:*}"
+    sleep 12
+    shot "${t#*:}"
+  done
+  adb shell cmd uimode night no || true
+fi
 adb logcat -d > "out/$prefix-log.txt"
 if grep -A3 'FATAL EXCEPTION' "out/$prefix-log.txt" | grep -q "$pkg"; then
   grep -A30 'FATAL EXCEPTION' "out/$prefix-log.txt" | head -60; exit 1
