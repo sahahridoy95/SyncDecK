@@ -9,6 +9,7 @@ permissions:
 jobs:
   screens:
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # a stuck emulator must not run for hours
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +43,7 @@ jobs:
         with: { name: "screens-${{ matrix.name }}", path: out }
   save:
     needs: screens
+    if: ${{ !cancelled() }} # keep the pictures that did arrive
     runs-on: ubuntu-latest
     permissions:
       contents: write
