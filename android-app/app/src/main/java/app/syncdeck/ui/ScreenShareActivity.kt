@@ -52,8 +52,13 @@ class ScreenShareActivity : Activity() {
             var waited = 0
             while (!ScreenFeed.running && waited++ < 50) Thread.sleep(100)
             val d = engine.discovery.find(id) ?: return@Thread
-            val ok = try { engine.ctl(d, JSONObject().put("a", "view")).optBoolean("ok", true) } catch (_: Exception) { false }
-            if (!ok) Handler(Looper.getMainLooper()).post { Toast.makeText(app, "That device could not open the view", Toast.LENGTH_LONG).show() }
+            val err = try {
+                val r = engine.ctl(d, JSONObject().put("a", "view"))
+                if (r.optBoolean("ok", true)) null else r.optString("error", "That device could not open the view")
+            } catch (_: Exception) {
+                "No answer from that device"
+            }
+            if (err != null) Handler(Looper.getMainLooper()).post { Toast.makeText(app, err, Toast.LENGTH_LONG).show() }
         }.start()
     }
 }

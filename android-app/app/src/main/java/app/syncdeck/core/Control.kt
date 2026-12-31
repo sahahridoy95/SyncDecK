@@ -119,6 +119,12 @@ object Control {
                 }
                 "view" -> {
                     val peer = q.optString("peer")
+                    // Android 10+ silently refuses to open a screen for an app in the background
+                    val state = android.app.ActivityManager.RunningAppProcessInfo()
+                    android.app.ActivityManager.getMyMemoryState(state)
+                    if (android.os.Build.VERSION.SDK_INT >= 29 && Inject.impl == null &&
+                        state.importance != android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND)
+                        return fail("Open SyncDecK on that device first")
                     main.post {
                         try {
                             ctx.startActivity(Intent(ctx, app.syncdeck.ui.ScreenViewActivity::class.java).putExtra("id", peer).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

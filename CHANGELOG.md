@@ -2,6 +2,12 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Screen control
+- Control another device's screen from a phone or PC, and show your own screen on another device. A TV only watches.
+- Update button with progress bars, clearer dark colours, developer card.
+- Fixed the thick white frame around the logo while the app opens.
+- Removed unused code.
+
 ## Lighter app
 - Removed the game pad and game controller. The mouse, keyboard and media remote stay.
 - Calmer PC home page: no empty counters, one colour per theme, menu stays on narrow windows.

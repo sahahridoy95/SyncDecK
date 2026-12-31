@@ -97,7 +97,7 @@ nav a svg{vertical-align:-4px;margin-right:10px}
 const T="__UI_TOKEN__";const H={"X-UI-Token":T,"Content-Type":"application/json"};
 const $=id=>document.getElementById(id);let S=null,cur=null,page="home",remoteId=null,busy=false,lastKey="";
 const icon={pc:"PC",phone:"Phone",tv:"TV"};
-const pages=[["home","Devices"],["share","Files"],["control","Control"],["settings","Settings"]];let sub="remote";
+const pages=[["home","Devices"],["share","Files"],["control","Control"],["settings","Settings"]];
 async function api(p,b){const r=await fetch(p,{method:b?"POST":"GET",headers:H,body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
 function btn(t,fn,c){const b=el("button",c||"",t);b.onclick=fn;return b}
@@ -121,7 +121,7 @@ const a=el("div","acts");
 if(d.paired&&online){a.appendChild(btn("Files",()=>openBrowse(d,"",""),"sm"));
 a.appendChild(btn("Send",async()=>{const r=await api("/ui/send",{id:d.id});if(!r.ok)alert(r.j.error||"Failed")},"sm ghost"));
 a.appendChild(btn("Send folder",async()=>{const r=await api("/ui/sendzip",{id:d.id});if(!r.ok)alert(r.j.error||"Failed")},"sm ghost"));
-a.appendChild(btn("Control",()=>{remoteId=d.id;sub="remote";go("control")},"sm ghost"))}
+a.appendChild(btn("Control",()=>{remoteId=d.id;go("control")},"sm ghost"))}
 else if(!d.paired&&online)a.appendChild(btn("Pair",()=>startPair(d),"sm"));
 if(d.paired)a.appendChild(btn("Access: "+({all:"Full",files:"Files",view:"View"})[d.level||"all"],async()=>{const o=["all","files","view"];await api("/ui/peerlevel",{id:d.id,level:o[(o.indexOf(d.level||"all")+1)%3]});lastKey="";tick()},"sm ghost"));
 if(d.paired)a.appendChild(btn("Rename",async()=>{const nk=prompt("Nickname for this device (empty = original name)",d.nick||d.name);if(nk===null)return;const cs=["","#22C55E","#3B82F6","#F59E0B","#8B5CF6","#EF4444"];const ci=cs.indexOf(d.color||"");await api("/ui/peerstyle",{id:d.id,nick:nk==d.name?"":nk,color:cs[(ci+1)%cs.length]});lastKey="";tick()},"sm ghost"));
@@ -161,7 +161,7 @@ if(live){ac.appendChild(btn(x.status=="paused"?"Resume":"Pause",()=>tc(x.status=
 else ac.appendChild(btn("Remove",()=>tc("clear"),"sm ghost"));e.appendChild(ac);return e}
 function renderHome(){const p=$("page");p.innerHTML="";
 const on=(S.online||[]).length;
-const hr=new Date().getHours(),h=el("div","hero");const hd=el("div");hd.appendChild(el("h1","",greet()+", "+S.self.name));hd.appendChild(el("div","",on+" device"+(on==1?"":"s")+" online - everything stays on your Wi-Fi."));h.appendChild(hd);p.appendChild(h);
+const h=el("div","hero");const hd=el("div");hd.appendChild(el("h1","",greet()+", "+S.self.name));hd.appendChild(el("div","",on+" device"+(on==1?"":"s")+" online - everything stays on your Wi-Fi."));h.appendChild(hd);p.appendChild(h);
 if(S.newBuild){const u=el("div","card upd");u.appendChild(el("b","","A new version is ready."));u.appendChild(btn("Update",()=>runUpdate(u)));p.appendChild(u)}
 const g=el("div","devs");const match=()=>true;
 (S.online||[]).filter(match).forEach(d=>g.appendChild(devCard(d,true)));(S.offline||[]).filter(match).forEach(d=>g.appendChild(devCard(d,false)));p.appendChild(g);
@@ -221,7 +221,6 @@ top.appendChild(btn("Screenshot",async()=>{const r=await api("/ui/shot?id="+remo
 top.appendChild(btn("Show my screen there",()=>ctl({a:"view"}),"ghost"));c.appendChild(top);
 const h=el("div","lbl","Click, drag, scroll and type on the picture. Right-click or hold for more. Drop files on it to send them. A phone must tap Share screen first, and needs SyncDecK Remote turned on to be controlled.");h.style.margin="10px 0";c.appendChild(h);live.onerror=()=>{if(liveFor)$("rerr").textContent="That device is not sharing its screen"};c.appendChild(live);p.appendChild(c)}
 
-const padBtns=[["a","A / Cross"],["b","B / Circle"],["x","X / Square"],["y","Y / Triangle"],["lb","LB / L1"],["rb","RB / R1"],["lt","LT / L2"],["rt","RT / R2"],["back","Back / Select"],["start","Start"],["ls","L stick press"],["rs","R stick press"],["up","D-pad up"],["down","D-pad down"],["left","D-pad left"],["right","D-pad right"],["lu","Left stick up"],["ld","Left stick down"],["ll","Left stick left"],["lr","Left stick right"]];
 function toggle(on,fn){const s=el("div","sw"+(on?" on":""));s.appendChild(el("i"));s.onclick=fn;return s}
 function renderSettings(){if(!secEv.length&&!window.secLoaded){window.secLoaded=1;loadSec().then(()=>{if(page=="settings")render()})}const p=$("page");p.innerHTML="";p.appendChild(el("h1","","Settings"));const st=S.settings;
 let c=el("div","card");c.appendChild(el("h2","","Theme"));let r=el("div","lg");
@@ -240,7 +239,7 @@ const f=el("div","card");f.appendChild(el("h2","","Folders this PC shares"));
 (S.shares||[]).forEach(x=>{const e=el("div","row");const n=el("div","n",x.name);n.appendChild(el("span","",x.path));e.appendChild(n);e.appendChild(btn("Remove",async()=>{await api("/ui/share/remove",{id:x.id});renderShare()},"ghost sm"));f.appendChild(e)});
 if(!(S.shares||[]).length)f.appendChild(el("div","empty","Nothing shared yet."));
 f.appendChild(btn("Add folder",async()=>{const r=await api("/ui/share/add",{});if(!r.ok)alert(r.j.error||"Failed");else{await tick();renderShare()}},"sm"));p.appendChild(f);
-c=el("div","card");c.appendChild(el("h2","","Guest drop link"));c.appendChild(el("div","","Someone without the app can send files to this PC from their browser for 30 minutes."));
+const c=el("div","card");c.appendChild(el("h2","","Guest drop link"));c.appendChild(el("div","","Someone without the app can send files to this PC from their browser for 30 minutes."));
 const g=el("div","lg");g.style.marginTop="10px";const out=el("b","");g.appendChild(btn("Make a link",async()=>{const x=await api("/ui/guest",{guest:30});if(x.j&&x.j.url){out.textContent=x.j.url;const q=await api("/ui/qr?t="+encodeURIComponent(x.j.url));if(q.ok){qrBox.innerHTML="";const im=el("img");im.width=200;im.height=200;im.alt="QR code for the guest link";im.src="data:image/svg+xml;utf8,"+encodeURIComponent(q.j.svg);qrBox.appendChild(im);qrBox.appendChild(el("div","lbl","Scan with a phone camera"))}}else out.textContent="Could not make a link"}));g.appendChild(out);c.appendChild(g);const qrBox=el("div");qrBox.style.marginTop="10px";c.appendChild(qrBox);p.appendChild(c)}
 let secEv=[];async function loadSec(){const r=await api("/ui/seclog");if(r.ok&&r.j){secEv=r.j.events||[]}}
 function secCard(p){const c=el("div","card");c.appendChild(el("h2","","Security Center"));
@@ -276,6 +275,5 @@ if(key!=lastKey){lastKey=key;render()}}finally{busy=false}}
 function noticeNew(){let k;try{k=JSON.parse(localStorage.getItem("seen")||"null")}catch(e){k=window.seen||null}const have=new Set(paired().map(d=>d.id));const fresh=(S.online||[]).filter(d=>!have.has(d.id)&&!(k||[]).includes(d.id));if(!fresh.length&&k)return;const all=(k||[]).concat(fresh.map(d=>d.id)).slice(-200);window.seen=all;try{localStorage.setItem("seen",JSON.stringify(all))}catch(e){}if(k&&fresh.length){const t=el("div","card","New device on your Wi-Fi: "+fresh.map(d=>d.name).join(", "));t.style.cssText="position:fixed;right:16px;bottom:16px;z-index:50;max-width:320px";t.onclick=()=>t.remove();document.body.appendChild(t);setTimeout(()=>t.remove(),12000)}}
 addEventListener("dragover",e=>e.preventDefault());
 addEventListener("drop",e=>{e.preventDefault();const files=[...(e.dataTransfer?e.dataTransfer.files:[])];if(!files.length)return;const devs=paired();const box=el("div","card");box.style.cssText="position:fixed;right:16px;bottom:16px;z-index:50;max-width:320px";box.appendChild(el("h2","","Send "+files.length+" file"+(files.length==1?"":"s")+" to"));if(!devs.length)box.appendChild(el("div","empty","No paired device is online."));devs.forEach(d=>box.appendChild(btn(d.nick||d.name,async()=>{box.textContent="Sending...";for(const f of files){const x=await fetch("/ui/drop?id="+encodeURIComponent(d.id)+"&name="+encodeURIComponent(f.name),{method:"POST",headers:{"X-UI-Token":H["X-UI-Token"]},body:f});if(!x.ok){box.textContent="Could not send "+f.name;setTimeout(()=>box.remove(),4000);return}}box.textContent="Sending started. Watch the transfer list.";setTimeout(()=>box.remove(),3000)})));box.appendChild(btn("Cancel",()=>box.remove(),"ghost"));document.body.appendChild(box)});
-function toastMsg(t){const d=el("div","card",t);d.style.cssText="position:fixed;right:16px;bottom:16px;z-index:50;max-width:320px";document.body.appendChild(d);setTimeout(()=>d.remove(),8000)}
 applyText();buildNav();let beat=0;setInterval(()=>{if(!document.hidden||++beat%5==0)tick()},2000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});tick();
 </script></body></html>
