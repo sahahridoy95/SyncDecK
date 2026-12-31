@@ -76,6 +76,10 @@ class ScreenService : Service() {
             newReader(w, h).surface, null, null
         )
         ScreenFeed.running = true
+        if (Build.VERSION.SDK_INT >= 29 &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try { SoundFeed.start(p) } catch (_: Exception) {} // the picture still works without sound
+        }
         Engine.get(this).touch()
     }
 
@@ -100,7 +104,7 @@ class ScreenService : Service() {
             val img = got ?: return@setOnImageAvailableListener
             try {
                 val now = System.currentTimeMillis()
-                if (now - lastAt < 90) return@setOnImageAvailableListener // about 10 frames per second
+                if (now - lastAt < 62) return@setOnImageAvailableListener // about 15 frames per second
                 lastAt = now
                 val plane = img.planes[0]
                 val pixelStride = plane.pixelStride
@@ -137,6 +141,7 @@ class ScreenService : Service() {
     }
 
     override fun onDestroy() {
+        SoundFeed.stop()
         ScreenFeed.stop()
         try { display?.release() } catch (_: Exception) {}
         try { reader?.close() } catch (_: Exception) {}

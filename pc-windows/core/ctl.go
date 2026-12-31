@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"fmt"
 	"net"
 	"net/http"
@@ -261,11 +262,22 @@ func (a *App) apiScreen(w http.ResponseWriter, r *http.Request) {
 	fl, _ := w.(http.Flusher)
 	tk := time.NewTicker(time.Second / time.Duration(fps))
 	defer tk.Stop()
+	var last []byte
+	var sent time.Time
 	for {
 		jpg, err := osScreenJPEG(maxW, 70)
 		if err != nil {
 			return
 		}
+		if bytes.Equal(jpg, last) && time.Since(sent) < 2*time.Second {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-tk.C:
+				continue
+			}
+		}
+		last, sent = jpg, time.Now()
 		if _, err := fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", len(jpg)); err != nil {
 			return
 		}

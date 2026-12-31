@@ -93,11 +93,6 @@ class Config(ctx: Context) {
         get() = sp.getBoolean("padScrollFlip", false)
         set(v) { sp.edit().putBoolean("padScrollFlip", v).apply() }
 
-    /** "fast" | "balanced" | "best" for game streaming. */
-    var gameQuality: String
-        get() = sp.getString("gameQuality", "balanced") ?: "balanced"
-        set(v) { sp.edit().putString("gameQuality", v).apply() }
-
     /** Wake-on-LAN: the MAC address each PC reported the last time it was online. */
     fun mac(id: String): String = sp.getString("mac_$id", "") ?: ""
     fun setMac(id: String, m: String) { if (m.isNotEmpty()) sp.edit().putString("mac_$id", m).apply() }

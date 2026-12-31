@@ -565,6 +565,17 @@ class ApiServer(private val e: Engine) : NanoHTTPD(Protocol.HTTP_PORT) {
                     q.put("peer", who)
                     return out(Reply(200, Control.handle(e.context, q)))
                 }
+                "/api/audio" -> {
+                    if (!e.config.active()) return err(503, "switched off")
+                    val who = authPeer(session) ?: return err(401, "not paired")
+                    if (e.config.levelRank(e.config.level(who)) < 3) return err(403, "no permission")
+                    if (!SoundFeed.running) return err(404, "no sound is being shared")
+                    val sound = newChunkedResponse(Response.Status.OK, "application/octet-stream", SoundFeed.open())
+                    sound.addHeader("Access-Control-Allow-Origin", "*")
+                    sound.addHeader("Access-Control-Expose-Headers", "X-Audio-Rate")
+                    sound.addHeader("X-Audio-Rate", SoundFeed.RATE.toString())
+                    return sound
+                }
                 "/api/screen" -> {
                     if (!e.config.active()) return err(503, "switched off")
                     val who = authPeer(session) ?: return err(401, "not paired")

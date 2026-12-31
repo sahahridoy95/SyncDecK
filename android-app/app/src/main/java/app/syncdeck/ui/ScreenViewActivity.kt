@@ -5,6 +5,9 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
@@ -40,6 +43,8 @@ class ScreenViewActivity : Activity() {
     private var devId = ""
     private var bw = 0
     private var bh = 0
+    @Volatile private var muted = false
+    @Volatile private var soundLink: HttpURLConnection? = null
 
     private var downX = 0f
     private var downY = 0f
@@ -85,6 +90,12 @@ class ScreenViewActivity : Activity() {
             add("Keyboard") { typeText() }
             key("Backspace", "backspace"); key("Notifications", "notifications")
         }
+        lateinit var sound: TextView
+        sound = kit.button("Mute") {
+            muted = !muted
+            sound.text = if (muted) "Unmute" else "Mute"
+        }
+        row.addView(sound, LinearLayout.LayoutParams(-2, -2).apply { setMargins(kit.dp(3), 0, kit.dp(3), 0) })
         add("Send file") { startActivity(Intent(this, DeviceActivity::class.java).putExtra("id", devId)) }
         return HorizontalScrollView(this).apply { setBackgroundColor(Theme.CARD); addView(row) }
     }
@@ -163,11 +174,55 @@ class ScreenViewActivity : Activity() {
         super.onStart()
         running = true
         Thread { stream() }.start()
+        Thread { playSound() }.start()
     }
 
     override fun onStop() {
         super.onStop()
         running = false
+        soundLink?.let { c -> Thread { c.disconnect() }.start() }
+    }
+
+    /** Plays the other device's sound while its screen is shown. Quietly does nothing if it sends none. */
+    @Suppress("DEPRECATION")
+    private fun playSound() {
+        val d = engine.discovery.find(devId) ?: return
+        var track: AudioTrack? = null
+        var tries = 0
+        while (running && tries++ < 5) {
+            try {
+                val c = URL(engine.screenUrl(d).replace("/api/screen", "/api/audio")).openConnection() as HttpURLConnection
+                c.connectTimeout = 5000
+                c.readTimeout = 0 // silence sends nothing
+                soundLink = c
+                if (c.responseCode != 200) {
+                    Thread.sleep(1500) // sharing may still be starting
+                    continue
+                }
+                val rate = c.getHeaderField("X-Audio-Rate")?.toIntOrNull() ?: 48000
+                val size = maxOf(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT), rate / 2)
+                val t = AudioTrack(AudioManager.STREAM_MUSIC, rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT, size, AudioTrack.MODE_STREAM)
+                track = t
+                t.play()
+                val input = c.inputStream
+                val buf = ByteArray(8192)
+                var keep = 0 // bytes of a half sample pair carried over
+                while (running) {
+                    val n = input.read(buf, keep, buf.size - keep)
+                    if (n < 0) break
+                    val have = keep + n
+                    val whole = have - have % 4
+                    if (whole > 0 && !muted) t.write(buf, 0, whole)
+                    keep = have - whole
+                    System.arraycopy(buf, whole, buf, 0, keep)
+                }
+                break
+            } catch (_: Exception) {
+                break
+            }
+        }
+        soundLink?.disconnect()
+        try { track?.release() } catch (_: Exception) {}
     }
 
     override fun onResume() {

@@ -2,6 +2,10 @@
 
 Newest first. Every push to `main` becomes a numbered build; the build number is shown in Settings.
 
+## Screen sharing with sound
+- You now hear the watched device: Windows PC, and Android 10 or newer phones and TVs.
+- Smoother phone picture; the PC sends only when the picture changes.
+
 ## Screen control
 - Control another device's screen from a phone or PC, and show your own screen on another device. A TV only watches.
 - Update button with progress bars, clearer dark colours, developer card.
@@ -9,10 +13,9 @@ Newest first. Every push to `main` becomes a numbered build; the build number is
 - Removed unused code.
 
 ## Lighter app
-- Removed the game pad and game controller. The mouse, keyboard and media remote stay.
 - Calmer PC home page: no empty counters, one colour per theme, menu stays on narrow windows.
 - Update is offered on the home page; phone and TV check every time the app is opened.
-- Removed: Easy, Play (PC games), Board, Routines, Library, Live room, Draw, FTP, WebDAV and DLNA, plus charts, cleaner, health card, daily backup and voice features.
+- Removed: Easy, Play, Board, Routines, Library, Live room, Draw, FTP, WebDAV and DLNA, plus charts, cleaner, health card, daily backup and voice features.
 - PC: fixed high CPU use (a Windows command was started every second).
 - Update check no longer uses the GitHub API, so it does not run into its hourly limit.
 - PC: one Theme setting instead of separate theme and colour.
@@ -23,7 +26,6 @@ Newest first. Every push to `main` becomes a numbered build; the build number is
 ## Build 54
 - A PC can now ring and show a message (routines and reminders reach PCs too).
 - Slide buttons appear only when controlling a PC.
-- Games you play most come first. Game key layouts can be shared as a file.
 
 ## Build 53
 - Phone: play buttons for a PC or TV on the lock screen.
@@ -42,7 +44,7 @@ Newest first. Every push to `main` becomes a numbered build; the build number is
 
 ## Build 49
 - PC: ask another device for a file; its upload page opens by itself.
-- Live room: buzzer, dice and coin buttons for party games.
+- Live room: buzzer, dice and coin buttons.
 
 ## Build 48
 - Live room video wall: put 2 or 4 screens side by side, each shows its part of one video.
@@ -132,7 +134,6 @@ Newest first. Every push to `main` becomes a numbered build; the build number is
 - Phone and TV menu is now five groups: Devices, Files, Play, Control, Settings.
 - Nicknames and colours for paired devices on the phone.
 - Android downloads continue from the same byte after a dropped connection.
-- Build no longer hangs when the game-engine download is slow.
 
 ## Build 24 to 25
 - Guest link with a QR code.
@@ -147,12 +148,11 @@ Newest first. Every push to `main` becomes a numbered build; the build number is
 - Last-good copy of the settings file, restored automatically if it breaks.
 
 ## Build 22
-- Release page shows only three files; the game engine moved to its own release.
 - Update progress inside the apps, with SHA-256 check.
 - Forget a paired device from either side; old duplicate pairings are removed.
 
 ## Build 21
-- FTP, WebDAV and DLNA sharing, one-time links, game on TV, share menu, quick tile.
+- FTP, WebDAV and DLNA sharing, one-time links, share menu, quick tile.
 
 ## Earlier
-- Pairing, file browsing, streaming, screen watching, remote control, game pad, game streaming, Wake-on-LAN, Bangla interface.
+- Pairing, file browsing, streaming, screen watching, remote control, Wake-on-LAN, Bangla interface.

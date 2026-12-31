@@ -71,7 +71,7 @@ The PC, phone and TV apps use the same four tabs: **Devices, Files, Control, Set
 
 ## Good to know
 
-- Screen sharing sends the picture only, without sound.
+- You hear the watched device too. A phone or TV needs Android 10 or newer for that, and asks to "record audio" (the microphone is not used). Some apps block their own sound from being shared.
 - Traffic on your Wi-Fi is not encrypted. Use it only on a network you trust.
 - To control a phone or TV, turn on *SyncDecK Remote* in its Accessibility settings. On Android 13 and newer you may first need *Allow restricted settings* on the app's info page. A phone also has to tap *Share screen* each time before it can be seen.
 - Android 7 and newer replay taps and drags. Android 5.1 and 6 can tap, hold and scroll, but not drag freely.

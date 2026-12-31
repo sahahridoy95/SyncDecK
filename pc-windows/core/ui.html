@@ -211,11 +211,20 @@ if(pc&&(e.ctrlKey||e.metaKey)&&e.key.length==1){e.preventDefault();send({a:"key"
 img.ondragover=e=>{e.preventDefault();img.classList.add("over")};img.ondragleave=()=>img.classList.remove("over");
 img.ondrop=e=>{e.preventDefault();e.stopPropagation();img.classList.remove("over");dropFiles([...e.dataTransfer.files])};return img}
 async function dropFiles(files){const er=$("rerr");for(const f of files){er.textContent="Sending "+f.name+"...";const r=await fetch("/ui/drop?id="+encodeURIComponent(remoteId)+"&name="+encodeURIComponent(f.name),{method:"POST",headers:H,body:f});let j={};try{j=await r.json()}catch(e){}if(!r.ok){er.textContent=j.error||"Could not send "+f.name;return}}if(files.length)er.textContent="Sent. It is in Downloads/SyncDecK on that device."}
-async function watchScreen(){const r=await api("/ui/screenurl?id="+remoteId);if(r.ok){liveFor=remoteId;live.src=r.j.url;live.focus()}else $("rerr").textContent=r.j.error||"Failed"}
-function stopScreen(){if(live){live.removeAttribute("src")}liveFor=null}
+async function watchScreen(){const r=await api("/ui/screenurl?id="+remoteId);if(r.ok){liveFor=remoteId;live.src=r.j.url;live.focus();playSound(r.j.url.replace("/api/screen","/api/audio"))}else $("rerr").textContent=r.j.error||"Failed"}
+function stopScreen(){stopSound();if(live){live.removeAttribute("src")}liveFor=null}
+// Sound of the watched device: raw stereo samples, scheduled a fraction of a second ahead.
+let actx=null,gain=null,abort=null,muted=false;
+function stopSound(){if(abort)abort.abort();abort=null}
+async function playSound(url){stopSound();const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!actx){actx=new AC();gain=actx.createGain();gain.connect(actx.destination)}actx.resume();gain.gain.value=muted?0:1;const me=abort=new AbortController();
+try{const r=await fetch(url,{signal:me.signal});if(!r.ok||!r.body)return;const rate=+r.headers.get("X-Audio-Rate")||48000,rd=r.body.getReader();let at=0,rest=new Uint8Array(0);
+for(;;){const{value,done}=await rd.read();if(done)break;const all=new Uint8Array(rest.length+value.length);all.set(rest);all.set(value,rest.length);const n=Math.floor(all.length/4);rest=all.slice(n*4);if(!n)continue;
+const v=new DataView(all.buffer),buf=actx.createBuffer(2,n,rate),L=buf.getChannelData(0),R=buf.getChannelData(1);for(let i=0;i<n;i++){L[i]=v.getInt16(i*4,true)/32768;R[i]=v.getInt16(i*4+2,true)/32768}
+const now=actx.currentTime;if(at<now)at=now+.08;else if(at>now+.5)continue;const s=actx.createBufferSource();s.buffer=buf;s.connect(gain);s.start(at);at+=buf.duration}}catch(e){}}
 function renderScreen(p){if(!live)live=makeLive();if(liveFor&&liveFor!=remoteId)stopScreen();
 const c=el("div","card");c.appendChild(el("h2","","Screen control"));const top=el("div","lg");
 top.appendChild(btn("Watch and control",watchScreen));top.appendChild(btn("Stop",stopScreen,"ghost"));
+const snd=btn(muted?"Sound: off":"Sound: on",()=>{muted=!muted;if(gain)gain.gain.value=muted?0:1;snd.textContent=muted?"Sound: off":"Sound: on"},"ghost");top.appendChild(snd);
 top.appendChild(btn("Full screen",()=>{if(live.requestFullscreen)live.requestFullscreen()},"ghost"));
 top.appendChild(btn("Screenshot",async()=>{const r=await api("/ui/shot?id="+remoteId);$("rerr").textContent=r.ok?"Saved "+r.j.name+" in Downloads/SyncDecK":(r.j.error||"Failed")},"ghost"));
 top.appendChild(btn("Show my screen there",()=>ctl({a:"view"}),"ghost"));c.appendChild(top);
